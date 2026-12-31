@@ -2114,19 +2114,31 @@
     });
     if (board.snapshots.length > 15) board.snapshots.length = 15;
     logActivity(`스냅샷 저장: ${label}`);
-    commitChange();
+    saveBoardLocal();
     renderDrawer();
     showToast('현재 보드 버전이 저장되었습니다!', 'success');
   }
 
   function commitChange(broadcast = true) {
+    board._isStarter = false;
+    board.updatedAt = Date.now();
+    board.syncRev = (Number(board.syncRev) || 0) + 1;
     saveBoardLocal();
     if (broadcast) scheduleSyncBroadcast();
   }
 
   /* =========================================================
      REAL-TIME SYNC (BroadcastChannel + LocalStorage + WSS MQTT)
+     - Strips local-only `snapshots` from wire payloads
+     - Auto-chunks large states (<= 36KB/chunk) so brokers never disconnect
+     - Keeps local starter boards at updatedAt=0 so teacher state always wins
   ========================================================= */
+  const MQTT_SINGLE_MAX = 85000;
+  const MQTT_CHUNK_SIZE = 36000;
+  const incomingChunks = new Map();
+  let mqttReconnectTimer = null;
+  let mqttFailStreak = 0;
+
   function setSyncBadge(mode) {
     syncStatus = mode;
     const badge = document.getElementById('sync-badge');
@@ -2137,22 +2149,130 @@
   const getLiveTopic = () => `collaboard-kr/v3/rooms/${roomId}/live`;
   const getStateTopic = () => `collaboard-kr/v3/rooms/${roomId}/state`;
 
+  function buildWireBoard(b) {
+    return {
+      title: b.title,
+      nodes: Array.isArray(b.nodes) ? b.nodes : [],
+      connectors: Array.isArray(b.connectors) ? b.connectors : [],
+      drawings: Array.isArray(b.drawings) ? b.drawings : [],
+      comments: b.comments || {},
+      activity: Array.isArray(b.activity) ? b.activity.slice(0, 15) : [],
+      snapshots: [], // Never transmit local version history over MQTT
+      permissions: b.permissions || defaultPermissions(),
+      voting: b.voting || { active: false, maxVotes: 3, ballots: {} },
+      timer: b.timer || { remaining: 300, duration: 300, running: false, endAt: null },
+      locked: !!b.locked,
+      spotlight: b.spotlight || { active: false, by: null, cx: 0, cy: 0, zoom: 1, rot: 0 },
+      slides: Array.isArray(b.slides) ? b.slides : [],
+      updatedAt: b.updatedAt || Date.now(),
+      syncRev: Number(b.syncRev) || 0,
+      _isStarter: !!b._isStarter
+    };
+  }
+
+  function applyRemoteBoardState(remoteBoard, meta = {}) {
+    if (!remoteBoard || remoteBoard._isStarter) return;
+    const localTs = board._isStarter ? 0 : (board.updatedAt || 0);
+    const remoteTs = remoteBoard.updatedAt || 0;
+    const remoteRev = Number(remoteBoard.syncRev) || 0;
+    const localRev = Number(board.syncRev) || 0;
+    const shouldApply =
+      board._isStarter ||
+      meta.force ||
+      (meta.fromRole === 'teacher' && profile.role !== 'teacher') ||
+      remoteTs >= localTs - 3000 ||
+      remoteRev > localRev;
+    if (!shouldApply) return;
+
+    const preservedSnapshots = Array.isArray(board.snapshots) ? board.snapshots : [];
+    board = {
+      ...createEmptyBoard(),
+      ...remoteBoard,
+      comments: remoteBoard.comments || {},
+      activity: Array.isArray(remoteBoard.activity) ? remoteBoard.activity : [],
+      snapshots: preservedSnapshots, // Keep local snapshots intact
+      permissions: { ...defaultPermissions(), ...(remoteBoard.permissions || {}) },
+      voting: { active: false, maxVotes: 3, ballots: {}, ...(remoteBoard.voting || {}) },
+      timer: { remaining: 300, duration: 300, running: false, endAt: null, ...(remoteBoard.timer || {}) },
+      spotlight: { active: false, by: null, cx: 0, cy: 0, zoom: 1, rot: 0, ...(remoteBoard.spotlight || {}) },
+      slides: Array.isArray(remoteBoard.slides) ? remoteBoard.slides : [],
+      _isStarter: false,
+      syncRev: Math.max(localRev, remoteRev)
+    };
+    const titleEl = document.getElementById('board-title');
+    if (titleEl && document.activeElement !== titleEl) titleEl.value = board.title;
+    saveBoardLocal();
+    renderAll();
+    syncTimerUI();
+    if (pendingSectionFocusId && !sectionFocusDone) tryFocusPendingSection();
+    if (board.spotlight.active && board.spotlight.by !== profile.id) applySpotlightView(board.spotlight);
+  }
+
   function sendSyncPacket(payload) {
-    const packet = { ...payload, sender: profile.id, seq: ++localClientSeq, ts: Date.now() };
+    const isState = payload.type === 'board_state' && payload.board;
+    const wireBoard = isState ? buildWireBoard(payload.board) : null;
+    const packet = {
+      ...payload,
+      ...(isState ? { board: wireBoard } : {}),
+      sender: profile.id,
+      fromRole: profile.role,
+      seq: ++localClientSeq,
+      ts: Date.now()
+    };
+
     if (bcChannel) { try { bcChannel.postMessage(packet); } catch {} }
-    if (mqttClient && mqttClient.connected) {
-      try {
-        if (payload.type === 'board_state') {
-          mqttClient.publish(getStateTopic(), JSON.stringify(packet), { qos: 1, retain: true });
-        } else {
-          mqttClient.publish(getLiveTopic(), JSON.stringify(packet), { qos: 0 });
+    if (!mqttClient || !mqttClient.connected) return;
+
+    try {
+      if (!isState) {
+        mqttClient.publish(getLiveTopic(), JSON.stringify(packet), { qos: 0 });
+        return;
+      }
+      const raw = JSON.stringify(packet);
+      if (raw.length <= MQTT_SINGLE_MAX) {
+        mqttClient.publish(getStateTopic(), raw, { qos: 1, retain: true });
+        return;
+      }
+      // Large state (e.g. multiple high-res images): split into safe chunks on live topic
+      // and publish a lightweight pointer/metadata update to state topic without dropping the socket!
+      const transferId = uid('tx');
+      const total = Math.ceil(raw.length / MQTT_CHUNK_SIZE);
+      if (total > 60) {
+        // Extremely large embedded video/PDF (>2MB): strip >60KB data URLs on wire so broker stays alive
+        const slimBoard = deepClone(wireBoard);
+        slimBoard.nodes = slimBoard.nodes.map(n => (typeof n.src === 'string' && n.src.startsWith('data:') && n.src.length > 60000) ? { ...n, src: '', _tooLarge: true } : n);
+        const slimRaw = JSON.stringify({ ...packet, board: slimBoard });
+        if (slimRaw.length <= MQTT_SINGLE_MAX) {
+          mqttClient.publish(getStateTopic(), slimRaw, { qos: 1, retain: true });
         }
-      } catch {}
+        showToast('대용량 미디어(2MB+)는 현재 기기에만 저장되며, 나머지 보드 내용은 정상 공유됩니다.');
+        return;
+      }
+      for (let i = 0; i < total; i++) {
+        const chunkMsg = {
+          type: 'board_state_chunk',
+          sender: profile.id,
+          fromRole: profile.role,
+          transferId,
+          idx: i,
+          total,
+          data: raw.slice(i * MQTT_CHUNK_SIZE, (i + 1) * MQTT_CHUNK_SIZE)
+        };
+        mqttClient.publish(getLiveTopic(), JSON.stringify(chunkMsg), { qos: 0 });
+      }
+      // Also retain a slim state summary (only strip huge >40KB data URIs) so late joiners get layout immediately
+      const slimNodes = wireBoard.nodes.map(n => (typeof n.src === 'string' && n.src.startsWith('data:') && n.src.length > 40000) ? { ...n, src: '' } : n);
+      const slimRaw = JSON.stringify({ ...packet, board: { ...wireBoard, nodes: slimNodes } });
+      if (slimRaw.length <= MQTT_SINGLE_MAX) {
+        mqttClient.publish(getStateTopic(), slimRaw, { qos: 1, retain: true });
+      }
+    } catch (err) {
+      console.warn('MQTT publish error:', err);
     }
   }
   function scheduleSyncBroadcast() {
     clearTimeout(syncDebounceTimer);
-    syncDebounceTimer = setTimeout(() => sendSyncPacket({ type: 'board_state', board }), 70);
+    syncDebounceTimer = setTimeout(() => sendSyncPacket({ type: 'board_state', board }), 80);
   }
   function sendPresence() {
     sendSyncPacket({
@@ -2174,23 +2294,34 @@
 
   function handleIncomingPacket(packet) {
     if (!packet || packet.sender === profile.id) return;
-    if (packet.type === 'board_state' && packet.board) {
-      if ((packet.board.updatedAt || 0) >= (board.updatedAt || 0) - 50) {
-        board = {
-          ...createEmptyBoard(), ...packet.board,
-          comments: packet.board.comments || {},
-          activity: Array.isArray(packet.board.activity) ? packet.board.activity : [],
-          snapshots: Array.isArray(packet.board.snapshots) ? packet.board.snapshots : [],
-          permissions: { ...defaultPermissions(), ...(packet.board.permissions || {}) },
-          voting: { active: false, maxVotes: 3, ballots: {}, ...(packet.board.voting || {}) },
-          timer: { remaining: 300, duration: 300, running: false, endAt: null, ...(packet.board.timer || {}) },
-          spotlight: { active: false, by: null, cx: 0, cy: 0, zoom: 1, ...(packet.board.spotlight || {}) }
-        };
-        document.getElementById('board-title').value = board.title;
-        saveBoardLocal(); renderAll(); syncTimerUI();
-        if (pendingSectionFocusId && !sectionFocusDone) tryFocusPendingSection();
-        if (board.spotlight.active && board.spotlight.by !== profile.id) applySpotlightView(board.spotlight);
+    if (packet.type === 'board_state_chunk' && packet.transferId) {
+      let entry = incomingChunks.get(packet.transferId);
+      if (!entry) {
+        entry = { parts: new Array(packet.total), count: 0, total: packet.total, ts: Date.now() };
+        incomingChunks.set(packet.transferId, entry);
       }
+      if (!entry.parts[packet.idx]) {
+        entry.parts[packet.idx] = packet.data;
+        entry.count++;
+      }
+      if (entry.count === entry.total) {
+        incomingChunks.delete(packet.transferId);
+        try {
+          const fullPacket = JSON.parse(entry.parts.join(''));
+          if (fullPacket && fullPacket.board) {
+            applyRemoteBoardState(fullPacket.board, { fromRole: fullPacket.fromRole, force: true });
+          }
+        } catch {}
+      }
+      // Clean stale incomplete transfers
+      if (incomingChunks.size > 8) {
+        const cutoff = Date.now() - 15000;
+        for (const [k, v] of incomingChunks.entries()) { if (v.ts < cutoff) incomingChunks.delete(k); }
+      }
+      return;
+    }
+    if (packet.type === 'board_state' && packet.board) {
+      applyRemoteBoardState(packet.board, { fromRole: packet.fromRole });
     } else if (packet.type === 'chat' && packet.msg) {
       ephemeralChat.push(packet.msg);
       if (ephemeralChat.length > 100) ephemeralChat.shift();
@@ -2206,7 +2337,11 @@
       remotePeers.set(packet.peer.id, { ...(remotePeers.get(packet.peer.id) || {}), ...packet.peer, x: packet.x, y: packet.y, lastSeen: Date.now() });
       renderCursors();
     } else if (packet.type === 'request_state') {
-      sendSyncPacket({ type: 'board_state', board }); sendPresence();
+      // Only reply if we have real (non-starter) board data!
+      if (!board._isStarter) {
+        sendSyncPacket({ type: 'board_state', board });
+      }
+      sendPresence();
     } else if (packet.type === 'spotlight' && packet.spotlight) {
       board.spotlight = packet.spotlight; renderBanners();
       if (packet.spotlight.active && packet.spotlight.by !== profile.id) {
@@ -2219,9 +2354,17 @@
     }
   }
 
+  function scheduleMqttReconnect(delayMs) {
+    clearTimeout(mqttReconnectTimer);
+    if (!navigator.onLine) { setSyncBadge('offline'); return; }
+    mqttReconnectTimer = setTimeout(() => { connectMqttBroker(); }, delayMs);
+  }
+
   function initSync() {
+    clearTimeout(mqttReconnectTimer);
     if (bcChannel) { try { bcChannel.close(); } catch {} bcChannel = null; }
     if (mqttClient) { try { mqttClient.end(true); } catch {} mqttClient = null; }
+    mqttFailStreak = 0;
     remotePeers.clear(); renderCursors(); renderParticipants();
     setSyncBadge(navigator.onLine ? 'local' : 'offline');
     if (typeof BroadcastChannel !== 'undefined') {
@@ -2234,33 +2377,56 @@
     connectMqttBroker();
   }
   function connectMqttBroker() {
+    clearTimeout(mqttReconnectTimer);
     if (!navigator.onLine) { setSyncBadge('offline'); return; }
-    if (typeof window.mqtt === 'undefined' || !window.mqtt.connect) { setTimeout(connectMqttBroker, 2500); return; }
+    if (typeof window.mqtt === 'undefined' || !window.mqtt.connect) { scheduleMqttReconnect(2000); return; }
+    if (mqttClient) { try { mqttClient.end(true); } catch {} mqttClient = null; }
     const url = MQTT_BROKERS[mqttBrokerIdx % MQTT_BROKERS.length];
     try {
-      const client = window.mqtt.connect(url, { clientId: `cb_${profile.id.slice(-8)}_${Math.floor(Math.random() * 999)}`, clean: true, connectTimeout: 6000, reconnectPeriod: 5000 });
+      const client = window.mqtt.connect(url, {
+        clientId: `cb_${profile.id.slice(-8)}_${Math.floor(Math.random() * 9999)}`,
+        clean: true,
+        connectTimeout: 7000,
+        reconnectPeriod: 0, // We manage broker cycling & backoff ourselves
+        keepalive: 30
+      });
       mqttClient = client;
+      let switched = false;
+      const failAndRotate = () => {
+        if (switched || mqttClient !== client) return;
+        switched = true;
+        try { client.end(true); } catch {}
+        mqttClient = null;
+        mqttBrokerIdx++;
+        mqttFailStreak++;
+        setSyncBadge(navigator.onLine ? 'local' : 'offline');
+        const delay = Math.min(8000, 1800 + mqttFailStreak * 1200);
+        scheduleMqttReconnect(delay);
+      };
       client.on('connect', () => {
         if (mqttClient !== client) return;
+        mqttFailStreak = 0;
         setSyncBadge('live');
         client.subscribe([getLiveTopic(), getStateTopic()], { qos: 0 }, () => {
           sendSyncPacket({ type: 'request_state' });
           sendPresence();
+          if (profile.role === 'teacher' && !board._isStarter) {
+            setTimeout(() => { if (mqttClient === client && client.connected) sendSyncPacket({ type: 'board_state', board }); }, 400);
+          }
         });
       });
       client.on('message', (topic, message) => {
         if (topic !== getLiveTopic() && topic !== getStateTopic()) return;
         try { handleIncomingPacket(JSON.parse(message.toString())); } catch {}
       });
-      client.on('offline', () => { if (mqttClient === client) setSyncBadge(navigator.onLine ? 'local' : 'offline'); });
-      client.on('error', () => {
-        if (mqttClient !== client) return;
-        try { client.end(true); } catch {}
-        mqttClient = null; mqttBrokerIdx++;
-        setSyncBadge(navigator.onLine ? 'local' : 'offline');
-        if (mqttBrokerIdx < MQTT_BROKERS.length * 2 && navigator.onLine) setTimeout(connectMqttBroker, 3500);
-      });
-    } catch { setSyncBadge(navigator.onLine ? 'local' : 'offline'); }
+      client.on('offline', failAndRotate);
+      client.on('close', failAndRotate);
+      client.on('error', failAndRotate);
+    } catch {
+      mqttBrokerIdx++;
+      setSyncBadge(navigator.onLine ? 'local' : 'offline');
+      scheduleMqttReconnect(3000);
+    }
   }
   window.addEventListener('storage', (e) => {
     if (e.key === STORAGE_PREFIX + roomId && e.newValue) {
@@ -4769,9 +4935,9 @@
     const loaded = loadBoardLocal();
     if (!loaded || (!board.nodes.length && !board.drawings.length)) {
       const starter = buildTemplateData('brainstorm');
-      board = { ...createEmptyBoard('아이디어 브레인스토밍'), ...starter };
+      board = { ...createEmptyBoard('아이디어 브레인스토밍'), ...starter, updatedAt: 0, _isStarter: true };
       board.activity = [{ id: uid('act'), author: '시스템', color: '#4F46E5', action: 'CollaBoard 보드가 준비되었습니다.', ts: Date.now() }];
-      saveBoardLocal();
+      if (profile.role === 'teacher') { board._isStarter = false; board.updatedAt = Date.now(); saveBoardLocal(); }
     }
     document.getElementById('board-title').value = board.title;
     updateRoleChip(); renderAll(); syncTimerUI(); fitToScreen(); initSync();
