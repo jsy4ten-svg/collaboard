@@ -110,6 +110,9 @@
   }
   .role-chip.student { background: #ECFDF5; color: #047857; }
   .role-chip.viewer { background: #F1F5F9; color: #475569; }
+  .role-chip.locked { cursor: default; opacity: 0.92; }
+  .tool-btn.perm-disabled, .hdr-btn.perm-disabled { opacity: 0.34; pointer-events: none; filter: grayscale(0.7); }
+  .role-hidden { display: none !important; }
 
   .hdr-btn {
     position: relative;
@@ -1662,6 +1665,7 @@
      STATE & PERMISSIONS
   ========================================================= */
   const queryParams = parseQuery();
+  const isRoleLocked = (queryParams.role === 'student' || queryParams.role === 'viewer');
   let profile = loadProfile();
   let roomId = (queryParams.room || lsGet('collaboard_last_room') || `CB-${Math.floor(1000 + Math.random() * 9000)}`).toUpperCase().replace(/[^A-Z0-9_-]/g, '');
   if (!roomId) roomId = 'CB-1001';
@@ -2512,11 +2516,108 @@
   /* =========================================================
      RENDERING
   ========================================================= */
+  function applyRoleAndPermissionUI() {
+    const isTeacher = profile.role === 'teacher';
+    const show = (id, visible) => {
+      const el = document.getElementById(id);
+      if (el) el.classList.toggle('role-hidden', !visible);
+    };
+    const canNote = canCreateNote();
+    const canDraw = canDrawOrShape();
+
+    // Teacher-only topbar controls
+    show('btn-layout-menu', isTeacher);
+    show('btn-templates', isTeacher);
+    show('btn-slideshow', isTeacher);
+    show('btn-permissions', isTeacher);
+    show('btn-timer', isTeacher);
+    show('btn-voting', isTeacher);
+    show('btn-share', isTeacher);
+
+    // Quick add memo button follows note creation permission
+    const qaBtn = document.getElementById('btn-quick-add');
+    if (qaBtn) {
+      qaBtn.classList.toggle('role-hidden', !canNote);
+      qaBtn.classList.toggle('perm-disabled', !canNote);
+    }
+
+    // Board title editable only by teacher
+    const titleInput = document.getElementById('board-title');
+    if (titleInput) {
+      titleInput.readOnly = !isTeacher;
+      titleInput.title = isTeacher ? '클릭하여 제목 수정' : '보드 제목 (교사만 수정 가능)';
+    }
+
+    // More-menu teacher-only actions (students can still export PNG)
+    show('menu-spotlight', isTeacher);
+    show('menu-permissions-m', isTeacher);
+    show('menu-timer-m', isTeacher);
+    show('menu-voting-m', isTeacher);
+    show('menu-import-json', isTeacher);
+    show('menu-reset', isTeacher);
+
+    // Timer widget controls (students can watch running timer, cannot alter)
+    ['btn-timer-set', 'btn-timer-toggle', 'btn-timer-reset', 'timer-custom-min', 'timer-custom-sec'].forEach(id => {
+      const el = document.getElementById(id);
+      if (el) el.classList.toggle('role-hidden', !isTeacher);
+    });
+    document.querySelectorAll('.preset-btn').forEach(b => b.classList.toggle('role-hidden', !isTeacher));
+
+    // Close teacher-only panels immediately if user is not teacher
+    if (!isTeacher) {
+      document.getElementById('slideshow-panel')?.classList.remove('open');
+      document.getElementById('layout-menu')?.classList.remove('open');
+      document.getElementById('voting-panel')?.classList.remove('open');
+      document.getElementById('modal-permissions')?.classList.remove('open');
+      document.getElementById('modal-templates')?.classList.remove('open');
+      document.getElementById('modal-template-confirm')?.classList.remove('open');
+      document.getElementById('modal-reset')?.classList.remove('open');
+    }
+
+    // Section context menu teacher-only items
+    document.querySelectorAll('#section-ctx-menu [data-sctx]').forEach(btn => {
+      const act = btn.dataset.sctx;
+      const teacherOnly = ['gather', 'add-slide', 'rename', 'delete'].includes(act);
+      btn.classList.toggle('role-hidden', teacherOnly && !isTeacher);
+    });
+
+    // Bottom toolbar tools follow teacher's live permissions
+    const toolMap = {
+      sticky: canNote,
+      shape: canDraw,
+      connector: canDraw,
+      text: canDraw,
+      draw: canDraw,
+      eraser: canDraw,
+      section: isTeacher,
+      stamp: canDraw
+    };
+    document.querySelectorAll('#bottom-toolbar .tool-btn[data-tool]').forEach(btn => {
+      const t = btn.dataset.tool;
+      if (t in toolMap) {
+        const ok = !!toolMap[t];
+        btn.classList.toggle('perm-disabled', !ok);
+        btn.classList.toggle('role-hidden', t === 'section' && !isTeacher);
+      }
+    });
+    const mediaBtn = document.getElementById('btn-media-modal');
+    if (mediaBtn) {
+      mediaBtn.classList.toggle('perm-disabled', !canDraw);
+      mediaBtn.classList.toggle('role-hidden', isReadOnly());
+    }
+
+    // If current tool became disallowed, fall back to select
+    if (activeTool in toolMap && !toolMap[activeTool] && typeof setTool === 'function') {
+      setTool('select');
+    }
+  }
+
   function renderAll() {
     renderNodes(); renderConnectors(); renderDrawings(); renderSelection();
     renderPropbar(); renderBanners(); renderParticipants(); renderVotingPanel();
     if (drawerOpen) renderDrawer();
     if (document.getElementById('slideshow-panel')?.classList.contains('open')) renderSlideshowPanel();
+    applyRoleAndPermissionUI();
     applyTransform();
   }
 
@@ -3017,11 +3118,11 @@
         const curRot = normalizeDeg(n.rotation || 0);
         html += `<div class="divider-v"></div><button class="prop-btn" data-prop="rot-left" title="왼쪽으로 90° 회전">↺</button><button class="prop-btn" data-prop="rot-right" title="오른쪽으로 90° 회전">↻</button><button class="prop-btn" data-prop="rot-reset" title="회전 0°로 초기화" style="font-size:11px;min-width:38px;">${curRot}°</button>`;
       }
-      html += `<div class="divider-v"></div><button class="prop-btn" data-prop="add-slide" title="슬라이드쇼에 추가">＋슬라이드</button><button class="prop-btn" data-prop="forward">앞</button><button class="prop-btn" data-prop="back">뒤</button><button class="prop-btn" data-prop="dup">복제</button>`;
+      html += `<div class="divider-v"></div>${profile.role === 'teacher' ? '<button class="prop-btn" data-prop="add-slide" title="슬라이드쇼에 추가">＋슬라이드</button>' : ''}<button class="prop-btn" data-prop="forward">앞</button><button class="prop-btn" data-prop="back">뒤</button><button class="prop-btn" data-prop="dup">복제</button>`;
       if (profile.role === 'teacher') html += `<button class="prop-btn${n.locked ? ' active' : ''}" data-prop="lock">${n.locked ? '해제' : '잠금'}</button>`;
       html += `<button class="prop-btn danger" data-prop="delete">삭제</button>`;
     } else {
-      html += `<span style="font-size:12px;font-weight:700;padding:0 4px;">${selNodes.length}개 선택됨</span><div class="divider-v"></div><button class="prop-btn" data-prop="add-slide" title="선택 영역을 슬라이드쇼에 추가">＋슬라이드</button><button class="prop-btn" data-prop="dup">복제</button><button class="prop-btn danger" data-prop="delete">삭제</button>`;
+      html += `<span style="font-size:12px;font-weight:700;padding:0 4px;">${selNodes.length}개 선택됨</span><div class="divider-v"></div>${profile.role === 'teacher' ? '<button class="prop-btn" data-prop="add-slide" title="선택 영역을 슬라이드쇼에 추가">＋슬라이드</button>' : ''}<button class="prop-btn" data-prop="dup">복제</button><button class="prop-btn danger" data-prop="delete">삭제</button>`;
     }
     propbarEl.innerHTML = html; propbarEl.classList.add('visible');
     propbarEl.querySelectorAll('[data-prop]').forEach(el => {
@@ -3165,7 +3266,8 @@
      PERMISSIONS MODAL
   ========================================================= */
   function openPermissionsModal() {
-    const isTeacher = profile.role === 'teacher';
+    if (profile.role !== 'teacher') { showToast('세부 권한 설정은 교사만 열 수 있습니다.', 'error'); return; }
+    const isTeacher = true;
     const items = [
       { key: 'locked', isBoard: true, title: '학생 전체 편집 잠금', desc: '수업 마무리 시 보드를 읽기 전용으로 전환합니다.' },
       { key: 'allowCreateNote', title: '학생 메모 작성 허용', desc: '끄면 학생이 새 포스트잇을 만들 수 없습니다.' },
@@ -3604,10 +3706,16 @@
     if ((e.ctrlKey || e.metaKey) && k === '0') { e.preventDefault(); fitToScreen(); return; }
     if (k === 'delete' || k === 'backspace') { e.preventDefault(); deleteSelected(); return; }
     if (k === 'escape') { closePopovers(); selectedIds.clear(); selectedConnectorId = null; renderAll(); return; }
-    if (k === 'n') { e.preventDefault(); openQuickAdd(); return; }
-    if (k === 'p') { e.preventDefault(); toggleSlideshowPanel(); return; }
+    if (k === 'n') { if (!canCreateNote()) return; e.preventDefault(); openQuickAdd(); return; }
+    if (k === 'p') { if (profile.role !== 'teacher') return; e.preventDefault(); toggleSlideshowPanel(); return; }
     const map = { v: 'select', h: 'hand', s: 'sticky', r: 'shape', c: 'connector', t: 'text', d: 'draw', e: 'eraser', f: 'section' };
-    if (map[k]) setTool(map[k]);
+    if (map[k]) {
+      const target = map[k];
+      if (target === 'sticky' && !canCreateNote()) return;
+      if (target === 'section' && profile.role !== 'teacher') return;
+      if (['shape', 'connector', 'text', 'draw', 'eraser'].includes(target) && !canDrawOrShape()) return;
+      setTool(target);
+    }
   });
   window.addEventListener('keyup', (e) => { if (e.code === 'Space') { spaceHeld = false; viewport.classList.remove('space-pan'); } });
 
@@ -4321,6 +4429,7 @@
   }
 
   function startSlideshow(startIdx = 0) {
+    if (profile.role !== 'teacher') { showToast('슬라이드쇼 발표는 교사만 시작할 수 있습니다.', 'error'); return; }
     const slides = ensureSlidesArray();
     if (!slides.length) {
       buildSlidesFromSections();
@@ -4388,6 +4497,7 @@
   }
 
   function openSlideshowPanel() {
+    if (profile.role !== 'teacher') { showToast('슬라이드쇼 관리는 교사만 사용할 수 있습니다.', 'error'); return; }
     document.getElementById('slideshow-panel')?.classList.add('open');
     renderSlideshowPanel();
   }
@@ -4463,6 +4573,7 @@
   document.getElementById('pb-exit')?.addEventListener('click', stopSlideshow);
 
   function openShareModal() {
+    if (profile.role !== 'teacher') { showToast('공유 링크 및 QR 관리는 교사만 할 수 있습니다.', 'error'); return; }
     updateShareGuide();
     document.getElementById('input-username').value = profile.name;
     document.getElementById('input-room-id').value = roomId;
@@ -4507,22 +4618,29 @@
   document.getElementById('btn-qa-submit').onclick = submitQuickAdd;
   document.getElementById('qa-text').addEventListener('keydown', (e) => { if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') submitQuickAdd(); });
   document.getElementById('btn-permissions').onclick = openPermissionsModal;
-  document.getElementById('board-title').addEventListener('change', (e) => { board.title = e.target.value.trim() || 'CollaBoard'; commitChange(); });
+  document.getElementById('board-title').addEventListener('change', (e) => { if (profile.role !== 'teacher') { e.target.value = board.title; return; } board.title = e.target.value.trim() || 'CollaBoard'; commitChange(); });
 
   function updateRoleChip() {
     const rc = document.getElementById('role-chip');
     rc.textContent = profile.role === 'teacher' ? '교사' : profile.role === 'viewer' ? '참관' : '학생';
-    rc.className = `role-chip hide-sm ${profile.role === 'student' ? 'student' : profile.role === 'viewer' ? 'viewer' : ''}`;
+    rc.className = `role-chip hide-sm ${profile.role === 'student' ? 'student' : profile.role === 'viewer' ? 'viewer' : ''}${isRoleLocked ? ' locked' : ''}`;
+    rc.title = isRoleLocked
+      ? (profile.role === 'viewer' ? '참관(읽기 전용) 권한 — 변경 불가' : '학생 권한으로 접속됨 — 변경 불가')
+      : '클릭하여 역할 미리보기 전환 (교사/학생/참관)';
   }
   document.getElementById('role-chip').onclick = () => {
+    if (isRoleLocked) {
+      showToast(profile.role === 'viewer' ? '참관(읽기 전용) 링크로 접속하여 역할을 변경할 수 없습니다.' : '학생 공유 링크로 접속하여 교사로 전환할 수 없습니다.', 'error');
+      return;
+    }
     const next = { teacher: 'student', student: 'viewer', viewer: 'teacher' };
     profile.role = next[profile.role] || 'teacher';
     lsSet(PROFILE_KEY, JSON.stringify(profile));
-    updateRoleChip(); renderBanners(); renderVotingPanel(); renderSelection(); sendPresence();
-    showToast(`역할이 [${profile.role === 'teacher' ? '교사' : profile.role === 'viewer' ? '참관(읽기전용)' : '학생'}] 모드로 전환되었습니다`);
+    updateRoleChip(); renderAll(); sendPresence();
+    showToast(`역할 미리보기가 [${profile.role === 'teacher' ? '교사' : profile.role === 'viewer' ? '참관(읽기전용)' : '학생'}] 모드로 전환되었습니다`);
   };
 
-  document.getElementById('btn-layout-menu').onclick = (e) => {
+  document.getElementById('btn-layout-menu').onclick = (e) => { if (profile.role !== 'teacher') return showToast('자동 배열은 교사만 사용할 수 있습니다.', 'error');
     e.stopPropagation();
     document.getElementById('more-menu').classList.remove('open');
     document.getElementById('layout-menu').classList.toggle('open');
@@ -4542,16 +4660,16 @@
   document.getElementById('btn-timer').onclick = () => { document.getElementById('timer-widget').classList.toggle('open'); syncTimerUI(); };
   document.getElementById('btn-timer-close').onclick = () => document.getElementById('timer-widget').classList.remove('open');
   document.querySelectorAll('.preset-btn').forEach(b => b.onclick = () => { const s = Number(b.dataset.sec); board.timer = { remaining: s, duration: s, running: false, endAt: null }; syncTimerUI(); commitChange(); });
-  document.getElementById('btn-timer-set').onclick = () => {
+  document.getElementById('btn-timer-set').onclick = () => { if (profile.role !== 'teacher') return;
     const t = (Math.max(0, Number(document.getElementById('timer-custom-min').value) || 0) * 60) + Math.max(0, Number(document.getElementById('timer-custom-sec').value) || 0);
     if (t > 0) { board.timer = { remaining: t, duration: t, running: false, endAt: null }; syncTimerUI(); commitChange(); }
   };
-  document.getElementById('btn-timer-toggle').onclick = () => {
+  document.getElementById('btn-timer-toggle').onclick = () => { if (profile.role !== 'teacher') return;
     if (board.timer.running) { board.timer.remaining = Math.max(0, Math.ceil((board.timer.endAt - Date.now()) / 1000)); board.timer.running = false; board.timer.endAt = null; }
     else { if (board.timer.remaining <= 0) board.timer.remaining = board.timer.duration || 300; board.timer.running = true; board.timer.endAt = Date.now() + board.timer.remaining * 1000; }
     syncTimerUI(); commitChange();
   };
-  document.getElementById('btn-timer-reset').onclick = () => { board.timer.running = false; board.timer.endAt = null; board.timer.remaining = board.timer.duration || 300; syncTimerUI(); commitChange(); };
+  document.getElementById('btn-timer-reset').onclick = () => { if (profile.role !== 'teacher') return; board.timer.running = false; board.timer.endAt = null; board.timer.remaining = board.timer.duration || 300; syncTimerUI(); commitChange(); };
 
   document.getElementById('btn-voting').onclick = () => { document.getElementById('voting-panel').classList.toggle('open'); renderVotingPanel(); };
   document.getElementById('btn-voting-close').onclick = () => document.getElementById('voting-panel').classList.remove('open');
@@ -4602,16 +4720,16 @@
   document.getElementById('menu-voting-m').onclick = () => { document.getElementById('more-menu').classList.remove('open'); document.getElementById('voting-panel').classList.add('open'); renderVotingPanel(); };
   document.getElementById('menu-export-png').onclick = () => { document.getElementById('more-menu').classList.remove('open'); exportPNG(); };
   document.getElementById('menu-export-json').onclick = () => { document.getElementById('more-menu').classList.remove('open'); exportJSON(); };
-  document.getElementById('menu-import-json').onclick = () => { document.getElementById('more-menu').classList.remove('open'); document.getElementById('json-file-input').click(); };
+  document.getElementById('menu-import-json').onclick = () => { document.getElementById('more-menu').classList.remove('open'); if (profile.role !== 'teacher') return showToast('교사만 불러올 수 있습니다.', 'error'); document.getElementById('json-file-input').click(); };
   document.getElementById('json-file-input').onchange = (e) => {
     const f = e.target.files?.[0]; if (!f) return;
     const r = new FileReader(); r.onload = () => { try { const d = JSON.parse(r.result); if (!Array.isArray(d.nodes)) throw 0; pushHistory(); board = { ...createEmptyBoard(), ...d }; document.getElementById('board-title').value = board.title; logActivity('JSON 보드 불러오기'); renderAll(); commitChange(); fitToScreen(); showToast('불러오기 완료', 'success'); } catch { showToast('잘못된 JSON 파일', 'error'); } };
     r.readAsText(f); e.target.value = '';
   };
-  document.getElementById('menu-reset').onclick = () => { document.getElementById('more-menu').classList.remove('open'); document.getElementById('modal-reset').classList.add('open'); };
-  document.getElementById('btn-confirm-reset').onclick = () => { pushHistory(); board = createEmptyBoard(board.title); selectedIds.clear(); selectedConnectorId = null; document.getElementById('modal-reset').classList.remove('open'); logActivity('보드 초기화'); renderAll(); commitChange(); showToast('초기화되었습니다'); };
+  document.getElementById('menu-reset').onclick = () => { document.getElementById('more-menu').classList.remove('open'); if (profile.role !== 'teacher') return showToast('보드 초기화는 교사만 가능합니다.', 'error'); document.getElementById('modal-reset').classList.add('open'); };
+  document.getElementById('btn-confirm-reset').onclick = () => { if (profile.role !== 'teacher') return; pushHistory(); board = createEmptyBoard(board.title); selectedIds.clear(); selectedConnectorId = null; document.getElementById('modal-reset').classList.remove('open'); logActivity('보드 초기화'); renderAll(); commitChange(); showToast('초기화되었습니다'); };
 
-  document.getElementById('btn-templates').onclick = () => {
+  document.getElementById('btn-templates').onclick = () => { if (profile.role !== 'teacher') return showToast('템플릿 변경은 교사만 가능합니다.', 'error');
     const grid = document.getElementById('template-grid');
     grid.innerHTML = TEMPLATE_META.map(t => `<button class="template-card" data-tpl="${t.id}"><div class="template-preview">${templatePreviewSvg(t.id)}</div><div class="template-name">${t.name}</div><div class="template-desc">${t.desc}</div></button>`).join('');
     grid.querySelectorAll('[data-tpl]').forEach(el => el.onclick = () => {
@@ -4656,7 +4774,7 @@
       saveBoardLocal();
     }
     document.getElementById('board-title').value = board.title;
-    renderAll(); syncTimerUI(); fitToScreen(); initSync();
+    updateRoleChip(); renderAll(); syncTimerUI(); fitToScreen(); initSync();
     if (pendingSectionFocusId) {
       tryFocusPendingSection();
       if (!sectionFocusDone) {
