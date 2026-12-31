@@ -1,14 +1,13 @@
 <!DOCTYPE html>
-<html lang="ko">
-<head>
+<html lang="ko" data-immersive-translate-page-theme="light"><head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
 <title>CollaBoard — 실시간 협력수업 화이트보드</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-<script src="https://cdn.jsdelivr.net/npm/mqtt@5.10.1/dist/mqtt.min.js" defer></script>
-<script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.min.js" defer></script>
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin="">
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;600;700;800&amp;display=swap" rel="stylesheet">
+<script src="https://cdn.jsdelivr.net/npm/mqtt@5.10.1/dist/mqtt.min.js" defer="" crossorigin="anonymous"></script>
+<script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.min.js" defer="" crossorigin="anonymous"></script>
 <style>
   :root {
     --bg-canvas: #F5F7FB;
@@ -226,7 +225,7 @@
 
   #world {
     position: absolute; top: 0; left: 0; width: 0; height: 0;
-    transform-origin: 0 0; will-change: transform;
+    transform-origin: 0 0; will-change: auto;
   }
   #sections-layer, #nodes-layer, #selection-layer, #cursors-layer {
     position: absolute; top: 0; left: 0; width: 0; height: 0;
@@ -358,8 +357,8 @@
   .text-content { width: 100%; height: 100%; white-space: pre-wrap; word-break: keep-all; overflow-wrap: break-word; line-height: 1.38; outline: none; }
   .text-content[contenteditable="true"] { user-select: text; -webkit-user-select: text; cursor: text; }
 
-  .node-image { border-radius: 12px; overflow: hidden; box-shadow: 0 6px 18px rgba(15,23,42,0.12); background: #fff; }
-  .node-image img { width: 100%; height: 100%; object-fit: contain; pointer-events: none; display: block; }
+  .node-image { border-radius: 12px; overflow: visible; box-shadow: none; background: transparent; }
+  .node-image img { width: 100%; height: 100%; object-fit: contain; pointer-events: none; display: block; filter: drop-shadow(0 5px 12px rgba(15,23,42,0.14)); border-radius: 8px; }
   .node-media {
     background: #FFFFFF; border: 1.5px solid var(--border); border-radius: 14px;
     box-shadow: 0 8px 22px rgba(15,23,42,0.10); overflow: hidden;
@@ -418,7 +417,7 @@
     text-align: center; background: #F8FAFC; cursor: pointer; transition: border-color 0.14s, background 0.14s;
   }
   .media-dropzone:hover { border-color: var(--primary); background: var(--primary-soft); }
-  .node-image.selected { box-shadow: 0 0 0 2.5px var(--primary), 0 10px 24px rgba(15,23,42,0.18); }
+  .node-image.selected { box-shadow: 0 0 0 2.5px var(--primary); }
 
   .node-stamp { display: flex; align-items: center; justify-content: center; font-size: 46px; line-height: 1; filter: drop-shadow(0 4px 8px rgba(15,23,42,0.18)); }
   .node-stamp.selected { outline: 2px dashed var(--primary); border-radius: 12px; }
@@ -810,8 +809,152 @@
     .tool-btn { width: 38px; height: 38px; }
     .tool-btn .kbd { display: none; }
   }
+
+  /* Rotation handle & badge */
+  .rotate-stem {
+    position: absolute; width: 2px; height: 26px; background: var(--primary);
+    pointer-events: none; transform-origin: bottom center;
+  }
+  .rotate-handle {
+    position: absolute; width: 24px; height: 24px; border-radius: 50%;
+    background: #fff; border: 2px solid var(--primary); color: var(--primary);
+    display: flex; align-items: center; justify-content: center;
+    pointer-events: auto; touch-action: none; cursor: grab;
+    transform: translate(-50%, -50%);
+    box-shadow: 0 2px 8px rgba(79,70,229,0.28);
+    transition: transform 0.1s, background 0.1s, color 0.1s;
+    z-index: 40;
+  }
+  .rotate-handle:hover { background: var(--primary); color: #fff; }
+  .rotate-handle:active { cursor: grabbing; background: var(--primary-hover); color: #fff; }
+  .rotate-handle svg { width: 13px; height: 13px; pointer-events: none; }
+  .rotate-badge {
+    position: fixed; z-index: 950; pointer-events: none;
+    background: #0F172A; color: #fff; font-size: 11.5px; font-weight: 700;
+    padding: 3px 8px; border-radius: 999px; box-shadow: var(--shadow-md);
+    transform: translate(-50%, -140%); display: none;
+  }
+  .rotate-badge.show { display: block; }
+
+  /* Slideshow manager panel */
+  #slideshow-panel {
+    position: fixed; top: 64px; right: 14px; width: 324px; max-height: calc(100vh - 96px);
+    background: rgba(255,255,255,0.97); backdrop-filter: blur(14px);
+    border: 1px solid var(--border-strong); border-radius: 16px;
+    box-shadow: 0 18px 46px rgba(15,23,42,0.18);
+    z-index: 520; display: none; flex-direction: column; overflow: hidden;
+  }
+  #slideshow-panel.open { display: flex; }
+  .ss-header {
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 12px 14px; border-bottom: 1px solid var(--border); background: #F8FAFC;
+  }
+  .ss-header h3 { margin: 0; font-size: 14px; font-weight: 800; display: flex; align-items: center; gap: 6px; }
+  .ss-actions {
+    display: grid; grid-template-columns: 1fr 1fr; gap: 6px; padding: 10px 12px 6px;
+  }
+  .ss-act-btn {
+    padding: 7px 8px; border-radius: 9px; font-size: 11.5px; font-weight: 700;
+    background: #F1F5F9; color: #334155; border: 1px solid var(--border);
+    display: inline-flex; align-items: center; justify-content: center; gap: 4px; cursor: pointer;
+  }
+  .ss-act-btn:hover { background: var(--primary-soft); color: var(--primary); border-color: rgba(79,70,229,0.3); }
+  .ss-act-btn.full { grid-column: 1 / -1; }
+  .ss-list {
+    flex: 1; overflow-y: auto; padding: 6px 12px; display: flex; flex-direction: column; gap: 6px;
+    min-height: 90px; max-height: 320px;
+  }
+  .ss-empty {
+    text-align: center; padding: 22px 12px; font-size: 12px; color: var(--text-muted); line-height: 1.5;
+    border: 1.5px dashed var(--border-strong); border-radius: 12px; background: #F8FAFC;
+  }
+  .ss-item {
+    display: flex; align-items: center; gap: 7px; padding: 7px 8px;
+    border-radius: 10px; border: 1px solid var(--border); background: #fff;
+    cursor: pointer; transition: border-color 0.12s, background 0.12s;
+  }
+  .ss-item:hover { border-color: rgba(79,70,229,0.45); background: #F8FAFF; }
+  .ss-item.active { border-color: var(--primary); background: var(--primary-soft); }
+  .ss-num {
+    width: 22px; height: 22px; border-radius: 7px; flex-shrink: 0;
+    background: #EEF2FF; color: var(--primary); font-size: 11px; font-weight: 800;
+    display: flex; align-items: center; justify-content: center;
+  }
+  .ss-item.active .ss-num { background: var(--primary); color: #fff; }
+  .ss-meta { flex: 1; min-width: 0; }
+  .ss-title { font-size: 12.5px; font-weight: 700; color: var(--text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .ss-sub { font-size: 10.5px; color: var(--text-muted); margin-top: 1px; }
+  .ss-item-btns { display: flex; gap: 2px; flex-shrink: 0; }
+  .ss-mini-btn {
+    width: 22px; height: 22px; border-radius: 6px; font-size: 11px; color: #64748B;
+    display: inline-flex; align-items: center; justify-content: center; background: transparent;
+  }
+  .ss-mini-btn:hover { background: #E2E8F0; color: #0F172A; }
+  .ss-mini-btn.danger:hover { background: #FEE2E2; color: #DC2626; }
+  .ss-footer {
+    padding: 10px 12px 12px; border-top: 1px solid var(--border); background: #F8FAFC;
+    display: flex; flex-direction: column; gap: 8px;
+  }
+  .ss-opt-row { display: flex; align-items: center; justify-content: space-between; font-size: 11.5px; font-weight: 600; color: #334155; }
+  .ss-opt-row label { display: inline-flex; align-items: center; gap: 6px; cursor: pointer; }
+  .ss-play-row { display: flex; gap: 6px; }
+  .ss-play-btn {
+    flex: 1; padding: 9px 12px; border-radius: 10px; font-size: 13px; font-weight: 800;
+    background: var(--primary); color: #fff; box-shadow: 0 4px 12px rgba(79,70,229,0.28);
+  }
+  .ss-play-btn:hover { background: var(--primary-hover); }
+  .ss-clear-btn { padding: 9px 10px; border-radius: 10px; font-size: 12px; font-weight: 700; background: #fff; border: 1px solid var(--border); color: #64748B; }
+  .ss-clear-btn:hover { background: #FEE2E2; color: #DC2626; border-color: #FECACA; }
+
+  /* Full-screen presentation bar */
+  body.presenting #world {
+    text-rendering: geometricPrecision;
+    -webkit-font-smoothing: antialiased;
+  }
+  body.presenting .node-shape svg { shape-rendering: geometricPrecision; }
+  body.presenting #topbar,
+  body.presenting #bottom-toolbar,
+  body.presenting #propbar,
+  body.presenting #collab-drawer,
+  body.presenting #slideshow-panel,
+  body.presenting #minimap,
+  body.presenting #zoom-controls {
+    opacity: 0 !important; pointer-events: none !important; transition: opacity 0.2s;
+  }
+  #present-bar {
+    position: fixed; bottom: 20px; left: 50%; transform: translateX(-50%);
+    z-index: 900; display: none; align-items: center; gap: 10px;
+    padding: 8px 14px; border-radius: 999px;
+    background: rgba(15,23,42,0.92); color: #fff; backdrop-filter: blur(14px);
+    box-shadow: 0 14px 36px rgba(15,23,42,0.34);
+    max-width: calc(100vw - 24px);
+  }
+  body.presenting #present-bar { display: flex; }
+  .pb-btn {
+    width: 34px; height: 34px; border-radius: 50%;
+    background: rgba(255,255,255,0.12); color: #fff;
+    display: inline-flex; align-items: center; justify-content: center; font-size: 14px; font-weight: 800;
+    flex-shrink: 0;
+  }
+  .pb-btn:hover { background: rgba(255,255,255,0.24); }
+  .pb-btn.primary { background: var(--primary); }
+  .pb-btn.primary:hover { background: var(--primary-hover); }
+  .pb-btn.exit { width: auto; padding: 0 12px; border-radius: 999px; font-size: 12px; background: rgba(239,68,68,0.85); }
+  .pb-btn.exit:hover { background: #DC2626; }
+  .pb-info { display: flex; flex-direction: column; min-width: 110px; max-width: 240px; }
+  .pb-title { font-size: 12.5px; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .pb-count { font-size: 10.5px; color: rgba(255,255,255,0.7); font-weight: 600; }
+  .pb-dots { display: flex; align-items: center; gap: 5px; max-width: 160px; overflow: hidden; }
+  .pb-dot { width: 7px; height: 7px; border-radius: 50%; background: rgba(255,255,255,0.32); cursor: pointer; flex-shrink: 0; transition: transform 0.14s, background 0.14s; }
+  .pb-dot.active { background: #A5B4FC; transform: scale(1.35); }
+  .pb-select {
+    background: rgba(255,255,255,0.14); color: #fff; border: none; border-radius: 8px;
+    padding: 5px 6px; font-size: 11.5px; font-weight: 700; cursor: pointer;
+  }
+  .pb-select option { color: #0F172A; }
+  .pb-sep { width: 1px; height: 20px; background: rgba(255,255,255,0.18); flex-shrink: 0; }
 </style>
-</head>
+<style data-id="immersive-translate-input-injected-css"></style></head>
 <body>
 <div id="app">
   <!-- Top Collaboration Header -->
@@ -824,66 +967,70 @@
         <span class="dot"></span>
         <span id="sync-label">로컬 동기화</span>
       </span>
-      <span id="role-chip" class="role-chip hide-sm" title="클릭하여 역할 전환 (교사/학생/참관)">교사</span>
+      <span id="role-chip" class="role-chip hide-sm " title="클릭하여 역할 전환 (교사/학생/참관)">교사</span>
     </div>
 
     <div class="bar-group">
-      <button id="btn-undo" class="hdr-btn hide-sm" title="실행 취소 (Ctrl+Z)" disabled>
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 14 4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 5.5 5.5a5.5 5.5 0 0 1-5.5 5.5H11"/></svg>
+      <button id="btn-undo" class="hdr-btn hide-sm" title="실행 취소 (Ctrl+Z)">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 14 4 9l5-5"></path><path d="M4 9h10.5a5.5 5.5 0 0 1 5.5 5.5a5.5 5.5 0 0 1-5.5 5.5H11"></path></svg>
       </button>
-      <button id="btn-redo" class="hdr-btn hide-sm" title="다시 실행 (Ctrl+Y)" disabled>
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m15 14 5-5-5-5"/><path d="M20 9H9.5A5.5 5.5 0 0 0 4 14.5A5.5 5.5 0 0 0 9.5 20H13"/></svg>
+      <button id="btn-redo" class="hdr-btn hide-sm" title="다시 실행 (Ctrl+Y)" disabled="">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m15 14 5-5-5-5"></path><path d="M20 9H9.5A5.5 5.5 0 0 0 4 14.5A5.5 5.5 0 0 0 9.5 20H13"></path></svg>
       </button>
       <div class="divider-v hide-sm"></div>
       <button id="btn-quick-add" class="hdr-btn quick-add" title="빠른 메모 추가 (N)">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><line x1="12" y1="5" x2="12" y2="19"></line><line x1="5" y1="12" x2="19" y2="12"></line></svg>
         <span class="hide-sm">메모</span>
       </button>
       <button id="btn-layout-menu" class="hdr-btn" title="패들릿 스타일 자동 배열">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="10" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="17" width="7" height="4" rx="1"/></svg>
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="3" y="3" width="7" height="7" rx="1"></rect><rect x="14" y="3" width="7" height="10" rx="1"></rect><rect x="3" y="14" width="7" height="7" rx="1"></rect><rect x="14" y="17" width="7" height="4" rx="1"></rect></svg>
         <span class="hide-lg">배열</span>
       </button>
       <button id="btn-templates" class="hdr-btn" title="수업 템플릿 (9종)">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M3 9h18M9 21V9"/></svg>
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="3" y="3" width="18" height="18" rx="2"></rect><path d="M3 9h18M9 21V9"></path></svg>
         <span class="hide-lg">템플릿</span>
       </button>
+      <button id="btn-slideshow" class="hdr-btn" title="슬라이드쇼 발표 구성 및 재생 (P)">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="6 4 20 12 6 20 6 4"></polygon></svg>
+        <span class="hide-lg">발표</span>
+      </button>
       <button id="btn-permissions" class="hdr-btn hide-sm" title="세부 권한 설정">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"></path></svg>
       </button>
       <button id="btn-timer" class="hdr-btn hide-md" title="수업 타이머">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="13" r="8"/><path d="M12 9v4l2 2"/><path d="M9 2h6"/></svg>
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="13" r="8"></circle><path d="M12 9v4l2 2"></path><path d="M9 2h6"></path></svg>
       </button>
       <button id="btn-voting" class="hdr-btn hide-md" title="도트 투표">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/></svg>
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M9 11l3 3L22 4"></path><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"></path></svg>
       </button>
       <button id="btn-drawer" class="hdr-btn" title="댓글 · 채팅 · 기록">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"></path></svg>
         <span id="chat-unread-dot" class="notif-dot"></span>
       </button>
       <div class="divider-v hide-sm"></div>
-      <div id="avatar-stack" class="avatar-stack hide-md" title="참여자 보기"></div>
+      <div id="avatar-stack" class="avatar-stack hide-md" title="참여자 보기"><div class="avatar-pill" style="background:#EC4899;font-size:13px;" title="🦉 선생님 (나)">🦉</div></div>
       <button id="btn-share" class="hdr-btn primary" title="쉬운 공유 및 QR 코드">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 12v8a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8"/><polyline points="16 6 12 2 8 6"/><line x1="12" y1="2" x2="12" y2="15"/></svg>
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 12v8a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8"></path><polyline points="16 6 12 2 8 6"></polyline><line x1="12" y1="2" x2="12" y2="15"></line></svg>
         <span class="hide-sm">공유</span>
       </button>
       <button id="btn-more" class="hdr-btn" title="더보기">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="1"/><circle cx="12" cy="5" r="1"/><circle cx="12" cy="19" r="1"/></svg>
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="1"></circle><circle cx="12" cy="5" r="1"></circle><circle cx="12" cy="19" r="1"></circle></svg>
       </button>
     </div>
   </header>
 
-  <div id="propbar"></div>
+  <div id="propbar" class="visible"><select class="prop-select" data-prop="fontSize"><option value="14">14px</option><option value="16">16px</option><option value="20" selected="">20px</option><option value="24">24px</option><option value="28">28px</option><option value="36">36px</option><option value="48">48px</option></select><button class="prop-btn" data-prop="bold"><strong>B</strong></button><button class="prop-btn" data-prop="italic"><em>I</em></button><div class="swatch active" data-prop="text-color" data-val="#0F172A" style="background:#0F172A;"></div><div class="swatch" data-prop="text-color" data-val="#EF4444" style="background:#EF4444;"></div><div class="swatch" data-prop="text-color" data-val="#F59E0B" style="background:#F59E0B;"></div><div class="swatch" data-prop="text-color" data-val="#10B981" style="background:#10B981;"></div><div class="swatch" data-prop="text-color" data-val="#0EA5E9" style="background:#0EA5E9;"></div><div class="divider-v"></div><button class="prop-btn" data-prop="rot-left" title="왼쪽으로 90° 회전">↺</button><button class="prop-btn" data-prop="rot-right" title="오른쪽으로 90° 회전">↻</button><button class="prop-btn" data-prop="rot-reset" title="회전 0°로 초기화" style="font-size:11px;min-width:38px;">0°</button><div class="divider-v"></div><button class="prop-btn" data-prop="add-slide" title="슬라이드쇼에 추가">＋슬라이드</button><button class="prop-btn" data-prop="forward">앞</button><button class="prop-btn" data-prop="back">뒤</button><button class="prop-btn" data-prop="dup">복제</button><button class="prop-btn" data-prop="lock">잠금</button><button class="prop-btn danger" data-prop="delete">삭제</button></div>
   <div id="banner-stack"></div>
 
   <!-- Canvas Viewport -->
-  <main id="viewport">
-    <div id="bg-layer" class="dots"></div>
-    <div id="world">
-      <div id="sections-layer"></div>
-      <svg id="connectors-layer" xmlns="http://www.w3.org/2000/svg"></svg>
-      <div id="nodes-layer"></div>
+  <main id="viewport" class="tool-select">
+    <div id="bg-layer" class="dots" style="background-size: 23.1179px 23.1179px; background-position: 106.59px 107.082px;"></div>
+    <div id="world" style="transform: translate3d(106.59px, 107.082px, 0px) scale(0.825641);">
+      <div id="sections-layer"><div data-id="sec_mybiyvqp_1pu04" class="node node-section" style="left: 50px; top: 60px; width: 380px; height: 310px; z-index: 1; border-color: rgb(79, 70, 229);"><div class="section-header" style="background:#4F46E5;"><button class="section-toggle" data-action="toggle-sec" title="접기/펼치기">▾</button><span class="sec-title">핵심 문제 · 주제</span><button class="section-share-btn" data-action="share-sec" data-sec-id="sec_mybiyvqp_1pu04" title="이 섹션 공유 링크·QR"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"></path><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"></path></svg></button></div></div><div data-id="sec_mybiyvqp_x75hg" class="node node-section" style="left: 460px; top: 60px; width: 380px; height: 310px; z-index: 2; border-color: rgb(14, 165, 233);"><div class="section-header" style="background:#0EA5E9;"><button class="section-toggle" data-action="toggle-sec" title="접기/펼치기">▾</button><span class="sec-title">창의적 아이디어</span><button class="section-share-btn" data-action="share-sec" data-sec-id="sec_mybiyvqp_x75hg" title="이 섹션 공유 링크·QR"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"></path><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"></path></svg></button></div></div><div data-id="sec_mybiyvqp_inc1v" class="node node-section" style="left: 50px; top: 420px; width: 380px; height: 310px; z-index: 3; border-color: rgb(16, 185, 129);"><div class="section-header" style="background:#10B981;"><button class="section-toggle" data-action="toggle-sec" title="접기/펼치기">▾</button><span class="sec-title">실행 방법 · 자원</span><button class="section-share-btn" data-action="share-sec" data-sec-id="sec_mybiyvqp_inc1v" title="이 섹션 공유 링크·QR"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"></path><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"></path></svg></button></div></div><div data-id="sec_mybiyvqp_d7pxy" class="node node-section" style="left: 460px; top: 420px; width: 380px; height: 310px; z-index: 4; border-color: rgb(245, 158, 11);"><div class="section-header" style="background:#F59E0B;"><button class="section-toggle" data-action="toggle-sec" title="접기/펼치기">▾</button><span class="sec-title">기대 효과 · 다음 단계</span><button class="section-share-btn" data-action="share-sec" data-sec-id="sec_mybiyvqp_d7pxy" title="이 섹션 공유 링크·QR"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"></path><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"></path></svg></button></div></div></div>
+      <svg id="connectors-layer" xmlns="http://www.w3.org/2000/svg"><defs><marker id="arr-475569" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse"><path d="M 0 1 L 10 5 L 0 9 z" fill="#475569"></path></marker><marker id="dot-475569" viewBox="0 0 10 10" refX="5" refY="5" markerWidth="5.5" markerHeight="5.5" orient="auto"><circle cx="5" cy="5" r="3.6" fill="#475569"></circle></marker><marker id="arr-4F46E5" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse"><path d="M 0 1 L 10 5 L 0 9 z" fill="#4F46E5"></path></marker><marker id="dot-4F46E5" viewBox="0 0 10 10" refX="5" refY="5" markerWidth="5.5" markerHeight="5.5" orient="auto"><circle cx="5" cy="5" r="3.6" fill="#4F46E5"></circle></marker><marker id="arr-0EA5E9" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse"><path d="M 0 1 L 10 5 L 0 9 z" fill="#0EA5E9"></path></marker><marker id="dot-0EA5E9" viewBox="0 0 10 10" refX="5" refY="5" markerWidth="5.5" markerHeight="5.5" orient="auto"><circle cx="5" cy="5" r="3.6" fill="#0EA5E9"></circle></marker><marker id="arr-10B981" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse"><path d="M 0 1 L 10 5 L 0 9 z" fill="#10B981"></path></marker><marker id="dot-10B981" viewBox="0 0 10 10" refX="5" refY="5" markerWidth="5.5" markerHeight="5.5" orient="auto"><circle cx="5" cy="5" r="3.6" fill="#10B981"></circle></marker><marker id="arr-F59E0B" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse"><path d="M 0 1 L 10 5 L 0 9 z" fill="#F59E0B"></path></marker><marker id="dot-F59E0B" viewBox="0 0 10 10" refX="5" refY="5" markerWidth="5.5" markerHeight="5.5" orient="auto"><circle cx="5" cy="5" r="3.6" fill="#F59E0B"></circle></marker><marker id="arr-EF4444" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse"><path d="M 0 1 L 10 5 L 0 9 z" fill="#EF4444"></path></marker><marker id="dot-EF4444" viewBox="0 0 10 10" refX="5" refY="5" markerWidth="5.5" markerHeight="5.5" orient="auto"><circle cx="5" cy="5" r="3.6" fill="#EF4444"></circle></marker><marker id="arr-EC4899" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse"><path d="M 0 1 L 10 5 L 0 9 z" fill="#EC4899"></path></marker><marker id="dot-EC4899" viewBox="0 0 10 10" refX="5" refY="5" markerWidth="5.5" markerHeight="5.5" orient="auto"><circle cx="5" cy="5" r="3.6" fill="#EC4899"></circle></marker><marker id="arr-2563EB" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse"><path d="M 0 1 L 10 5 L 0 9 z" fill="#2563EB"></path></marker><marker id="dot-2563EB" viewBox="0 0 10 10" refX="5" refY="5" markerWidth="5.5" markerHeight="5.5" orient="auto"><circle cx="5" cy="5" r="3.6" fill="#2563EB"></circle></marker><marker id="arr-16A34A" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse"><path d="M 0 1 L 10 5 L 0 9 z" fill="#16A34A"></path></marker><marker id="dot-16A34A" viewBox="0 0 10 10" refX="5" refY="5" markerWidth="5.5" markerHeight="5.5" orient="auto"><circle cx="5" cy="5" r="3.6" fill="#16A34A"></circle></marker><marker id="arr-CA8A04" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse"><path d="M 0 1 L 10 5 L 0 9 z" fill="#CA8A04"></path></marker><marker id="dot-CA8A04" viewBox="0 0 10 10" refX="5" refY="5" markerWidth="5.5" markerHeight="5.5" orient="auto"><circle cx="5" cy="5" r="3.6" fill="#CA8A04"></circle></marker><marker id="arr-E11D48" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse"><path d="M 0 1 L 10 5 L 0 9 z" fill="#E11D48"></path></marker><marker id="dot-E11D48" viewBox="0 0 10 10" refX="5" refY="5" markerWidth="5.5" markerHeight="5.5" orient="auto"><circle cx="5" cy="5" r="3.6" fill="#E11D48"></circle></marker></defs></svg>
+      <div id="nodes-layer"><div data-id="st_mybiyvqp_q63pr" class="node node-sticky" style="left: 75px; top: 100px; width: 162px; height: 150px; z-index: 5; background: rgb(216, 180, 254);"><div class="sticky-text" style="font-size:16px;">우리 학교에서 가장 개선하고 싶은 점은?</div><div class="sticky-footer"><span class="sticky-author">선생님</span><div class="sticky-reactions"><button class="react-chip" data-react="❤️">❤️</button><button class="react-chip has" data-react="👍">👍2</button><button class="comment-chip" data-comment="st_mybiyvqp_q63pr" title="댓글 스레드">💬</button></div></div><button class="quick-spawn-btn spawn-right" data-spawn="right" data-src="st_mybiyvqp_q63pr" title="오른쪽에 같은 크기 메모 추가">+</button><button class="quick-spawn-btn spawn-bottom" data-spawn="bottom" data-src="st_mybiyvqp_q63pr" title="아래쪽에 같은 크기 메모 추가">+</button></div><div data-id="st_mybiyvqp_gfzms" class="node node-sticky" style="left: 250px; top: 160px; width: 162px; height: 145px; z-index: 6; background: rgb(254, 240, 138);"><div class="sticky-text" style="font-size:16px;">상단 + 메모 버튼으로 빠르게 추가해 보세요!</div><div class="sticky-footer"><span class="sticky-author">선생님</span><div class="sticky-reactions"><button class="react-chip" data-react="❤️">❤️</button><button class="react-chip" data-react="👍">👍</button><button class="comment-chip" data-comment="st_mybiyvqp_gfzms" title="댓글 스레드">💬</button></div></div><button class="quick-spawn-btn spawn-right" data-spawn="right" data-src="st_mybiyvqp_gfzms" title="오른쪽에 같은 크기 메모 추가">+</button><button class="quick-spawn-btn spawn-bottom" data-spawn="bottom" data-src="st_mybiyvqp_gfzms" title="아래쪽에 같은 크기 메모 추가">+</button></div><div data-id="st_mybiyvqp_ifgc0" class="node node-sticky" style="left: 485px; top: 105px; width: 164px; height: 145px; z-index: 7; background: rgb(147, 197, 253);"><div class="sticky-text" style="font-size:16px;">스마트 도서 예약 키오스크 만들기</div><div class="sticky-footer"><span class="sticky-author">모둠 1</span><div class="sticky-reactions"><button class="react-chip has" data-react="❤️">❤️3</button><button class="react-chip" data-react="👍">👍</button><button class="comment-chip" data-comment="st_mybiyvqp_ifgc0" title="댓글 스레드">💬</button></div></div><button class="quick-spawn-btn spawn-right" data-spawn="right" data-src="st_mybiyvqp_ifgc0" title="오른쪽에 같은 크기 메모 추가">+</button><button class="quick-spawn-btn spawn-bottom" data-spawn="bottom" data-src="st_mybiyvqp_ifgc0" title="아래쪽에 같은 크기 메모 추가">+</button></div><div data-id="st_mybiyvqp_p369r" class="node node-sticky" style="left: 660px; top: 170px; width: 162px; height: 145px; z-index: 8; background: rgb(103, 232, 249);"><div class="sticky-text" style="font-size:16px;">쉬는 시간 음악 신청 보드 운영</div><div class="sticky-footer"><span class="sticky-author">모둠 2</span><div class="sticky-reactions"><button class="react-chip" data-react="❤️">❤️</button><button class="react-chip" data-react="👍">👍</button><button class="comment-chip" data-comment="st_mybiyvqp_p369r" title="댓글 스레드">💬</button></div></div><button class="quick-spawn-btn spawn-right" data-spawn="right" data-src="st_mybiyvqp_p369r" title="오른쪽에 같은 크기 메모 추가">+</button><button class="quick-spawn-btn spawn-bottom" data-spawn="bottom" data-src="st_mybiyvqp_p369r" title="아래쪽에 같은 크기 메모 추가">+</button></div><div data-id="st_mybiyvqp_at9vc" class="node node-sticky" style="left: 85px; top: 468px; width: 172px; height: 145px; z-index: 9; background: rgb(134, 239, 172);"><div class="sticky-text" style="font-size:16px;">학생회와 함께 설문조사 진행하기</div><div class="sticky-footer"><span class="sticky-author">모둠 3</span><div class="sticky-reactions"><button class="react-chip" data-react="❤️">❤️</button><button class="react-chip has" data-react="👍">👍1</button><button class="comment-chip" data-comment="st_mybiyvqp_at9vc" title="댓글 스레드">💬</button></div></div><button class="quick-spawn-btn spawn-right" data-spawn="right" data-src="st_mybiyvqp_at9vc" title="오른쪽에 같은 크기 메모 추가">+</button><button class="quick-spawn-btn spawn-bottom" data-spawn="bottom" data-src="st_mybiyvqp_at9vc" title="아래쪽에 같은 크기 메모 추가">+</button></div><div data-id="st_mybiyvqp_a6cc4" class="node node-sticky" style="left: 485px; top: 468px; width: 176px; height: 145px; z-index: 10; background: rgb(253, 186, 116);"><div class="sticky-text" style="font-size:16px;">도트 투표로 최우수 아이디어 선정!</div><div class="sticky-footer"><span class="sticky-author">선생님</span><div class="sticky-reactions"><button class="react-chip" data-react="❤️">❤️</button><button class="react-chip" data-react="👍">👍</button><button class="comment-chip" data-comment="st_mybiyvqp_a6cc4" title="댓글 스레드">💬</button></div></div><button class="quick-spawn-btn spawn-right" data-spawn="right" data-src="st_mybiyvqp_a6cc4" title="오른쪽에 같은 크기 메모 추가">+</button><button class="quick-spawn-btn spawn-bottom" data-spawn="bottom" data-src="st_mybiyvqp_a6cc4" title="아래쪽에 같은 크기 메모 추가">+</button></div><div data-id="sh_mybizevg_ly17h" class="node node-shape" style="left: -41.2888px; top: 362.043px; width: 74px; height: 79px; z-index: 11; transform: rotate(19deg); transform-origin: center center;"><svg class="shape-svg" viewBox="0 0 74 79" preserveAspectRatio="none"><rect x="2" y="2" width="70" height="75" rx="14" fill="#FFFFFF" stroke="#334155" stroke-width="2"></rect></svg><div class="shape-text" style="color:#0F172A;font-size:15px;"></div><button class="quick-spawn-btn spawn-right" data-spawn="right" data-src="sh_mybizevg_ly17h" title="오른쪽에 같은 도형 추가">+</button><button class="quick-spawn-btn spawn-bottom" data-spawn="bottom" data-src="sh_mybizevg_ly17h" title="아래쪽에 같은 도형 추가">+</button></div><div data-id="tx_mybizri2_y3zeh" class="node node-text selected" style="left: 888.898px; top: 516.82px; width: 220px; height: auto; z-index: 12; min-height: 36px;"><div class="text-content" style="font-size:20px;font-weight:400;font-style:normal;text-align:left;color:#0F172A;" contenteditable="true">ㄻㄹ</div></div></div>
       <svg id="drawings-layer" xmlns="http://www.w3.org/2000/svg"></svg>
-      <div id="selection-layer"></div>
+      <div id="selection-layer"><div class="selection-box" style="left: 886.898px; top: 514.82px; width: 224px; height: 40px;"></div><div class="resize-handle" data-dir="nw" data-node-id="tx_mybizri2_y3zeh" style="left: 888.898px; top: 516.82px;"></div><div class="resize-handle" data-dir="n" data-node-id="tx_mybizri2_y3zeh" style="left: 998.898px; top: 516.82px;"></div><div class="resize-handle" data-dir="ne" data-node-id="tx_mybizri2_y3zeh" style="left: 1108.9px; top: 516.82px;"></div><div class="resize-handle" data-dir="e" data-node-id="tx_mybizri2_y3zeh" style="left: 1108.9px; top: 534.82px;"></div><div class="resize-handle" data-dir="se" data-node-id="tx_mybizri2_y3zeh" style="left: 1108.9px; top: 552.82px;"></div><div class="resize-handle" data-dir="s" data-node-id="tx_mybizri2_y3zeh" style="left: 998.898px; top: 552.82px;"></div><div class="resize-handle" data-dir="sw" data-node-id="tx_mybizri2_y3zeh" style="left: 888.898px; top: 552.82px;"></div><div class="resize-handle" data-dir="w" data-node-id="tx_mybizri2_y3zeh" style="left: 888.898px; top: 534.82px;"></div><div class="rotate-stem" style="left: 997.898px; top: 490.82px; transform: rotate(0deg);"></div><div class="rotate-handle" data-node-id="tx_mybizri2_y3zeh" title="드래그하여 회전 (Shift: 15° 단위)" style="left: 998.898px; top: 490.82px;"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 1 1-2.64-6.36"></path><polyline points="21 3 21 9 15 9"></polyline></svg></div></div>
       <div id="cursors-layer"></div>
     </div>
   </main>
@@ -903,55 +1050,55 @@
   <!-- Bottom Toolbar -->
   <nav id="bottom-toolbar" aria-label="화이트보드 도구">
     <button class="tool-btn active" data-tool="select" title="선택 (V)">
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="m3 3 7.07 16.97 2.51-7.39 7.39-2.51L3 3z"/></svg>
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="m3 3 7.07 16.97 2.51-7.39 7.39-2.51L3 3z"></path></svg>
       <span class="kbd">V</span>
     </button>
     <button class="tool-btn" data-tool="hand" title="화면 이동 (H / Space)">
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M18 11V6a2 2 0 0 0-2-2 2 2 0 0 0-2 2"/><path d="M14 10V4a2 2 0 0 0-2-2 2 2 0 0 0-2 2v2"/><path d="M10 10.5V6a2 2 0 0 0-2-2 2 2 0 0 0-2 2v8"/><path d="M18 8a2 2 0 1 1 4 0v6a8 8 0 0 1-8 8h-2c-2.8 0-4.5-.86-5.99-2.34l-3.6-3.6a2 2 0 0 1 2.83-2.82L7 15"/></svg>
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M18 11V6a2 2 0 0 0-2-2 2 2 0 0 0-2 2"></path><path d="M14 10V4a2 2 0 0 0-2-2 2 2 0 0 0-2 2v2"></path><path d="M10 10.5V6a2 2 0 0 0-2-2 2 2 0 0 0-2 2v8"></path><path d="M18 8a2 2 0 1 1 4 0v6a8 8 0 0 1-8 8h-2c-2.8 0-4.5-.86-5.99-2.34l-3.6-3.6a2 2 0 0 1 2.83-2.82L7 15"></path></svg>
       <span class="kbd">H</span>
     </button>
     <div class="divider-v"></div>
     <button class="tool-btn" data-tool="sticky" title="포스트잇 (S)">
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M16 3H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V8Z"/><path d="M15 3v4a2 2 0 0 0 2 2h4"/></svg>
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M16 3H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V8Z"></path><path d="M15 3v4a2 2 0 0 0 2 2h4"></path></svg>
       <span class="kbd">S</span>
     </button>
     <button class="tool-btn" data-tool="shape" title="도형 (R)">
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="10" height="10" rx="2"/><circle cx="16.5" cy="16.5" r="4.5"/></svg>
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="10" height="10" rx="2"></rect><circle cx="16.5" cy="16.5" r="4.5"></circle></svg>
       <span class="kbd">R</span>
     </button>
     <button class="tool-btn" data-tool="connector" title="연결선 (C)">
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M18 8a3 3 0 1 0 0-6 3 3 0 0 0 0 6Z"/><path d="M6 22a3 3 0 1 0 0-6 3 3 0 0 0 0 6Z"/><path d="M15.5 6.5C11 10 13 14 8.5 17.5"/></svg>
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M18 8a3 3 0 1 0 0-6 3 3 0 0 0 0 6Z"></path><path d="M6 22a3 3 0 1 0 0-6 3 3 0 0 0 0 6Z"></path><path d="M15.5 6.5C11 10 13 14 8.5 17.5"></path></svg>
       <span class="kbd">C</span>
     </button>
     <button class="tool-btn" data-tool="text" title="텍스트 (T)">
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><polyline points="4 7 4 4 20 4 20 7"/><line x1="9" y1="20" x2="15" y2="20"/><line x1="12" y1="4" x2="12" y2="20"/></svg>
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><polyline points="4 7 4 4 20 4 20 7"></polyline><line x1="9" y1="20" x2="15" y2="20"></line><line x1="12" y1="4" x2="12" y2="20"></line></svg>
       <span class="kbd">T</span>
     </button>
     <button class="tool-btn" data-tool="draw" title="펜 그리기 (D)">
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M17 3a2.85 2.83 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5Z"/></svg>
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M17 3a2.85 2.83 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5Z"></path></svg>
       <span class="kbd">D</span>
     </button>
     <button class="tool-btn" data-tool="eraser" title="지우개 (E)">
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="m7 21-4.3-4.3c-1-1-1-2.5 0-3.4l9.6-9.6c1-1 2.5-1 3.4 0l5.6 5.6c1 1 1 2.5 0 3.4L13 21"/><path d="M22 21H7"/><path d="m5 11 9 9"/></svg>
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="m7 21-4.3-4.3c-1-1-1-2.5 0-3.4l9.6-9.6c1-1 2.5-1 3.4 0l5.6 5.6c1 1 1 2.5 0 3.4L13 21"></path><path d="M22 21H7"></path><path d="m5 11 9 9"></path></svg>
       <span class="kbd">E</span>
     </button>
     <button class="tool-btn" data-tool="section" title="섹션 프레임 (F)">
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 10h18"/><path d="M7 5V3h6v2"/></svg>
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="5" width="18" height="14" rx="2"></rect><path d="M3 10h18"></path><path d="M7 5V3h6v2"></path></svg>
       <span class="kbd">F</span>
     </button>
     <div class="divider-v"></div>
     <button class="tool-btn" data-tool="stamp" title="리액션 스탬프">
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><path d="M8 14s1.5 2 4 2 4-2 4-2"/><line x1="9" y1="9" x2="9.01" y2="9"/><line x1="15" y1="9" x2="15.01" y2="9"/></svg>
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"></circle><path d="M8 14s1.5 2 4 2 4-2 4-2"></path><line x1="9" y1="9" x2="9.01" y2="9"></line><line x1="15" y1="9" x2="15.01" y2="9"></line></svg>
     </button>
     <button class="tool-btn" id="btn-media-modal" title="멀티미디어 추가 (이미지·오디오·비디오·PDF·웹링크)">
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><polyline points="17 8 12 3 7 8"></polyline><line x1="12" y1="3" x2="12" y2="15"></line></svg>
     </button>
-    <input id="image-file-input" type="file" accept="image/*,audio/*,video/*,application/pdf,.pdf,.mp3,.wav,.ogg,.m4a,.mp4,.webm,.mov" hidden>
+    <input id="image-file-input" type="file" accept="image/*,audio/*,video/*,application/pdf,.pdf,.mp3,.wav,.ogg,.m4a,.mp4,.webm,.mov" hidden="">
   </nav>
 
   <!-- Popovers -->
   <div id="popover-sticky" class="tool-popover"></div>
-  <div id="popover-shape" class="tool-popover"></div>
+  <div id="popover-shape" class="tool-popover"><button class="pop-item" data-st="rect">사각형</button><button class="pop-item active" data-st="round">둥근 사각형</button><button class="pop-item" data-st="ellipse">원/타원</button><button class="pop-item" data-st="diamond">마름모</button><button class="pop-item" data-st="triangle">삼각형</button><button class="pop-item" data-st="pill">알약형</button><button class="pop-item" data-st="hexagon">육각형</button></div>
   <div id="popover-connector" class="tool-popover"></div>
   <div id="popover-draw" class="tool-popover"></div>
   <div id="popover-stamp" class="tool-popover"></div>
@@ -959,24 +1106,24 @@
   <!-- Auto-Layout Dropdown -->
   <div id="layout-menu" class="dropdown-menu">
     <button class="menu-item" data-layout="grid">
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/><rect x="14" y="14" width="7" height="7"/></svg>
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="7"></rect><rect x="14" y="3" width="7" height="7"></rect><rect x="3" y="14" width="7" height="7"></rect><rect x="14" y="14" width="7" height="7"></rect></svg>
       <span>그리드(벽돌) 자동 배열</span>
     </button>
     <button class="menu-item" data-layout="by-color">
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="5" height="18"/><rect x="10" y="3" width="5" height="13"/><rect x="17" y="3" width="4" height="16"/></svg>
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="5" height="18"></rect><rect x="10" y="3" width="5" height="13"></rect><rect x="17" y="3" width="4" height="16"></rect></svg>
       <span>색상별 세로 컬럼 정렬</span>
     </button>
     <button class="menu-item" data-layout="by-author">
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="9" cy="7" r="4"/><path d="M3 21v-2a4 4 0 0 1 4-4h4a4 4 0 0 1 4 4v2"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="9" cy="7" r="4"></circle><path d="M3 21v-2a4 4 0 0 1 4-4h4a4 4 0 0 1 4 4v2"></path><path d="M16 3.13a4 4 0 0 1 0 7.75"></path></svg>
       <span>작성자별 세로 컬럼 정렬</span>
     </button>
     <button class="menu-item" data-layout="row">
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="7" width="6" height="10"/><rect x="9" y="7" width="6" height="10"/><rect x="16" y="7" width="6" height="10"/></svg>
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="7" width="6" height="10"></rect><rect x="9" y="7" width="6" height="10"></rect><rect x="16" y="7" width="6" height="10"></rect></svg>
       <span>가로 한 줄 정렬</span>
     </button>
     <div class="menu-sep"></div>
     <button class="menu-item" data-layout="tidy">
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 6h18M3 12h12M3 18h18"/></svg>
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 6h18M3 12h12M3 18h18"></path></svg>
       <span>선택/전체 간격 깔끔 정돈</span>
     </button>
   </div>
@@ -984,15 +1131,15 @@
   <!-- Zoom Controls -->
   <div id="zoom-controls">
     <button id="btn-zoom-out" class="zoom-btn" title="축소">−</button>
-    <button id="btn-zoom-reset" class="zoom-btn" title="100%로 초기화">100%</button>
+    <button id="btn-zoom-reset" class="zoom-btn" title="100%로 초기화">83%</button>
     <button id="btn-zoom-in" class="zoom-btn" title="확대">+</button>
     <div class="divider-v"></div>
     <button id="btn-fit" class="zoom-btn" title="화면 맞춤 (Ctrl+0)">
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M8 3H5a2 2 0 0 0-2 2v3"/><path d="M21 8V5a2 2 0 0 0-2-2h-3"/><path d="M3 16v3a2 2 0 0 0 2 2h3"/><path d="M16 21h3a2 2 0 0 0 2-2v-3"/></svg>
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M8 3H5a2 2 0 0 0-2 2v3"></path><path d="M21 8V5a2 2 0 0 0-2-2h-3"></path><path d="M3 16v3a2 2 0 0 0 2 2h3"></path><path d="M16 21h3a2 2 0 0 0 2-2v-3"></path></svg>
     </button>
     <button id="btn-bg-mode" class="zoom-btn" title="배경 전환">점</button>
     <button id="btn-minimap" class="zoom-btn" title="미니맵">
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polygon points="3 6 9 3 15 6 21 3 21 18 15 21 9 18 3 21"/><line x1="9" y1="3" x2="9" y2="18"/><line x1="15" y1="6" x2="15" y2="21"/></svg>
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polygon points="3 6 9 3 15 6 21 3 21 18 15 21 9 18 3 21"></polygon><line x1="9" y1="3" x2="9" y2="18"></line><line x1="15" y1="6" x2="15" y2="21"></line></svg>
     </button>
   </div>
 
@@ -1028,45 +1175,45 @@
       <span style="font-size:14px;font-weight:800;">도트 투표</span>
       <button id="btn-voting-close" class="close-btn" style="width:24px;height:24px;">✕</button>
     </div>
-    <div id="voting-controls"></div>
-    <div id="voting-leaderboard" style="margin-top:10px;"></div>
+    <div id="voting-controls"><div class="input-row" style="margin-bottom:8px;"><span style="font-size:12px;font-weight:700;white-space:nowrap;">1인당</span><input id="vote-max-input" class="text-input" type="number" min="1" max="15" value="3" style="height:32px;width:62px;text-align:center;"><span style="font-size:12px;">표</span></div><div style="display:flex;gap:6px;"><button id="btn-vote-start-stop" class="btn-primary" style="flex:1;padding:8px;border-radius:9px;font-size:12.5px;font-weight:700;">투표 시작</button><button id="btn-vote-clear" class="btn-secondary" style="padding:8px 10px;border-radius:9px;font-size:12px;font-weight:700;">초기화</button></div></div>
+    <div id="voting-leaderboard" style="margin-top:10px;"><div style="font-size:12px;color:var(--text-muted);text-align:center;padding:6px 0;">투표 결과가 없습니다.</div></div>
   </div>
 
   <!-- More Menu -->
   <div id="more-menu" class="dropdown-menu">
     <button class="menu-item" id="menu-spotlight">
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M2 12s3-7 10-7 10 7 10 7-3 7-10 7-10-7-10-7Z"/><circle cx="12" cy="12" r="3"/></svg>
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M2 12s3-7 10-7 10 7 10 7-3 7-10 7-10-7-10-7Z"></path><circle cx="12" cy="12" r="3"></circle></svg>
       <span>시선 집중 (Follow-Me)</span>
     </button>
     <button class="menu-item" id="menu-permissions-m">
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"></path></svg>
       <span>세부 권한 설정</span>
     </button>
     <button class="menu-item" id="menu-timer-m">
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="13" r="8"/><path d="M12 9v4l2 2"/></svg>
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="13" r="8"></circle><path d="M12 9v4l2 2"></path></svg>
       <span>수업 타이머</span>
     </button>
     <button class="menu-item" id="menu-voting-m">
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 11l3 3L22 4"/></svg>
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 11l3 3L22 4"></path></svg>
       <span>도트 투표</span>
     </button>
     <div class="menu-sep"></div>
     <button class="menu-item" id="menu-export-png">
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><path d="m21 15-5-5L5 21"/></svg>
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="18" height="18" rx="2"></rect><circle cx="8.5" cy="8.5" r="1.5"></circle><path d="m21 15-5-5L5 21"></path></svg>
       <span>PNG 이미지로 저장</span>
     </button>
     <button class="menu-item" id="menu-export-json">
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><polyline points="7 10 12 15 17 10"></polyline><line x1="12" y1="15" x2="12" y2="3"></line></svg>
       <span>JSON 백업 내보내기</span>
     </button>
     <button class="menu-item" id="menu-import-json">
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><polyline points="17 8 12 3 7 8"></polyline><line x1="12" y1="3" x2="12" y2="15"></line></svg>
       <span>JSON 파일 불러오기</span>
     </button>
-    <input id="json-file-input" type="file" accept=".json,application/json" hidden>
+    <input id="json-file-input" type="file" accept=".json,application/json" hidden="">
     <div class="menu-sep"></div>
     <button class="menu-item danger" id="menu-reset">
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 6h18"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6"/></svg>
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 6h18"></path><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6"></path></svg>
       <span>보드 전체 초기화</span>
     </button>
   </div>
@@ -1166,7 +1313,7 @@
       <div style="margin-bottom:11px;">
         <label class="field-label">초대 링크 복사</label>
         <div class="input-row" style="margin-bottom:6px;">
-          <input id="input-share-url" class="text-input" type="text" readonly style="font-size:11.5px;background:#F8FAFC;">
+          <input id="input-share-url" class="text-input" type="text" readonly="" style="font-size:11.5px;background:#F8FAFC;">
           <button id="btn-copy-url" class="btn-primary" style="height:38px;padding:0 12px;border-radius:10px;font-weight:700;white-space:nowrap;">학생용</button>
           <button id="btn-copy-viewer" class="btn-secondary" style="height:38px;padding:0 11px;border-radius:10px;font-weight:700;white-space:nowrap;">참관용</button>
         </div>
@@ -1181,7 +1328,7 @@
       </div>
       <div>
         <div class="field-label">접속 참여자 (<span id="participant-count">1</span>명)</div>
-        <div id="participant-list" class="participant-list"></div>
+        <div id="participant-list" class="participant-list"><div class="participant-row"><span class="avatar-pill" style="margin:0;width:24px;height:24px;font-size:13px;background:#EC4899;">🦉</span><span style="flex:1;">선생님 (나)</span><span style="font-size:11px;color:var(--text-muted);">교사</span></div></div>
       </div>
     </div>
   </div>
@@ -1231,33 +1378,84 @@
     </div>
   </div>
 
+  <!-- Live rotation angle badge -->
+  <div id="rotate-badge" class="rotate-badge" style="left: 121px; top: 392px;">19°</div>
+
+  <!-- Slideshow Manager Panel -->
+  <aside id="slideshow-panel" aria-label="슬라이드쇼 관리">
+    <div class="ss-header">
+      <h3>🎬 슬라이드쇼 발표</h3>
+      <button id="btn-ss-close" class="ss-mini-btn" title="닫기">✕</button>
+    </div>
+    <div class="ss-actions">
+      <button id="btn-ss-add-selected" class="ss-act-btn" title="선택한 개체나 영역을 슬라이드로 추가">＋ 선택 개체</button>
+      <button id="btn-ss-add-view" class="ss-act-btn" title="현재 화면에 보이는 영역을 슬라이드로 추가">＋ 현재 영역</button>
+      <button id="btn-ss-from-sections" class="ss-act-btn full" title="보드의 모든 섹션을 순서대로 슬라이드 구성">✨ 섹션 순서대로 자동 구성</button>
+    </div>
+    <div id="ss-list" class="ss-list"></div>
+    <div class="ss-footer">
+      <div class="ss-opt-row">
+        <label><input type="checkbox" id="ss-sync-toggle" checked=""> 학생 화면 함께 이동</label>
+        <span id="ss-count-label" style="color:var(--text-muted);">0장</span>
+      </div>
+      <div class="ss-play-row">
+        <button id="btn-ss-play" class="ss-play-btn">▶ 슬라이드쇼 시작</button>
+        <button id="btn-ss-clear" class="ss-clear-btn" title="목록 비우기">비우기</button>
+      </div>
+    </div>
+  </aside>
+
+  <!-- Full-screen Presentation Control Bar -->
+  <div id="present-bar" role="toolbar" aria-label="슬라이드쇼 제어">
+    <button id="pb-prev" class="pb-btn" title="이전 슬라이드 (←)">‹</button>
+    <div class="pb-info">
+      <span id="pb-title" class="pb-title">슬라이드</span>
+      <span id="pb-count" class="pb-count">1 / 1</span>
+    </div>
+    <div id="pb-dots" class="pb-dots"></div>
+    <button id="pb-next" class="pb-btn primary" title="다음 슬라이드 (→)">›</button>
+    <div class="pb-sep"></div>
+    <button id="pb-autoplay" class="pb-btn" title="자동 재생 시작/일시정지">▶</button>
+    <select id="pb-interval" class="pb-select" title="자동 재생 간격">
+      <option value="3000">3초</option>
+      <option value="5000" selected="">5초</option>
+      <option value="8000">8초</option>
+      <option value="12000">12초</option>
+    </select>
+    <button id="pb-exit" class="pb-btn exit" title="발표 종료 (ESC)">종료</button>
+  </div>
+
   <!-- Section Context Menu -->
   <div id="section-ctx-menu" class="ctx-menu" role="menu">
     <div id="sec-ctx-head" class="ctx-head">섹션 메뉴</div>
     <button class="menu-item" data-sctx="copy-link">
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></svg>
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"></path><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"></path></svg>
       <span>이 섹션 공유 링크 복사</span>
     </button>
     <button class="menu-item" data-sctx="open-share">
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/><path d="M14 14h3v3h-3zM18 18h3v3h-3z"/></svg>
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="3" y="3" width="7" height="7"></rect><rect x="14" y="3" width="7" height="7"></rect><rect x="3" y="14" width="7" height="7"></rect><path d="M14 14h3v3h-3zM18 18h3v3h-3z"></path></svg>
       <span>섹션 QR · 공유 창 열기</span>
     </button>
     <div class="menu-sep"></div>
     <button class="menu-item" data-sctx="focus">
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="3"/><path d="M12 2v4M12 18v4M2 12h4M18 12h4"/></svg>
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="3"></circle><path d="M12 2v4M12 18v4M2 12h4M18 12h4"></path></svg>
       <span>이 섹션으로 화면 이동</span>
     </button>
     <button class="menu-item" data-sctx="gather">
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M2 12s3-7 10-7 10 7 10 7-3 7-10 7-10-7-10-7Z"/><circle cx="12" cy="12" r="3"/></svg>
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M2 12s3-7 10-7 10 7 10 7-3 7-10 7-10-7-10-7Z"></path><circle cx="12" cy="12" r="3"></circle></svg>
       <span>학생들을 이 섹션으로 모으기</span>
     </button>
+    <button class="menu-item" data-sctx="add-slide">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="6 4 20 12 6 20 6 4"></polygon></svg>
+      <span>슬라이드쇼에 추가</span>
+    </button>
     <button class="menu-item" data-sctx="rename">
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M17 3a2.85 2.83 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5Z"/></svg>
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M17 3a2.85 2.83 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5Z"></path></svg>
       <span>섹션 이름 변경</span>
     </button>
     <div class="menu-sep"></div>
     <button class="menu-item danger" data-sctx="delete">
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M3 6h18"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6"/></svg>
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M3 6h18"></path><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6"></path></svg>
       <span>삭제</span>
     </button>
   </div>
@@ -1276,14 +1474,14 @@
       <div style="margin-bottom:10px;">
         <label class="field-label">이 섹션 바로 입장 링크</label>
         <div class="input-row">
-          <input id="sec-share-url" class="text-input" type="text" readonly style="font-size:11.5px;background:#F8FAFC;">
+          <input id="sec-share-url" class="text-input" type="text" readonly="" style="font-size:11.5px;background:#F8FAFC;">
           <button id="btn-sec-copy-url" class="btn-primary" style="height:38px;padding:0 12px;border-radius:10px;font-weight:700;white-space:nowrap;">복사</button>
         </div>
       </div>
       <div style="margin-bottom:12px;">
         <label class="field-label">섹션 입장 코드 (방 코드:섹션 ID)</label>
         <div class="input-row">
-          <input id="sec-share-code" class="text-input" type="text" readonly style="font-size:12px;font-weight:700;background:#F8FAFC;">
+          <input id="sec-share-code" class="text-input" type="text" readonly="" style="font-size:12px;font-weight:700;background:#F8FAFC;">
           <button id="btn-sec-copy-code" class="btn-secondary" style="height:38px;padding:0 12px;border-radius:10px;font-weight:700;white-space:nowrap;">복사</button>
         </div>
       </div>
@@ -1492,6 +1690,7 @@
       timer: { remaining: 300, duration: 300, running: false, endAt: null },
       locked: false,
       spotlight: { active: false, by: null, cx: 0, cy: 0, zoom: 1 },
+      slides: [], // [{ id, title, mode: 'node'|'area', nodeId?, x?, y?, w?, h? }]
       updatedAt: Date.now()
     };
   }
@@ -1503,7 +1702,7 @@
   let drawerTab = 'comments'; // 'comments' | 'chat' | 'history'
   let activeCommentNodeId = null;
 
-  let view = { panX: 120, panY: 110, zoom: 1, bgMode: 'dots', minimapOpen: false };
+  let view = { panX: 120, panY: 110, zoom: 1, rot: 0, bgMode: 'dots', minimapOpen: false };
   let activeTool = 'select';
   let toolOpts = {
     stickyColor: '#FEF08A',
@@ -2006,7 +2205,13 @@
       sendSyncPacket({ type: 'board_state', board }); sendPresence();
     } else if (packet.type === 'spotlight' && packet.spotlight) {
       board.spotlight = packet.spotlight; renderBanners();
-      if (packet.spotlight.active && packet.spotlight.by !== profile.id) applySpotlightView(packet.spotlight);
+      if (packet.spotlight.active && packet.spotlight.by !== profile.id) {
+        applySpotlightView(packet.spotlight);
+      } else if (!packet.spotlight.active && Math.abs(view.rot || 0) > 0.05) {
+        const r = viewport.getBoundingClientRect();
+        const c = getViewportWorldCenter(r);
+        animateCameraTo(c.x, c.y, view.zoom, 450, 0);
+      }
     }
   }
 
@@ -2074,12 +2279,46 @@
   /* =========================================================
      TRANSFORM & GEOMETRY
   ========================================================= */
+  function worldCenterToPan(cx, cy, zoom, rotDeg, r) {
+    const rad = (rotDeg || 0) * Math.PI / 180;
+    const cos = Math.cos(rad), sin = Math.sin(rad);
+    const rx = cx * cos - cy * sin;
+    const ry = cx * sin + cy * cos;
+    return { panX: r.width / 2 - rx * zoom, panY: r.height / 2 - ry * zoom };
+  }
+  function getViewportWorldCenter(r) {
+    const dx = (r.width / 2 - view.panX) / view.zoom;
+    const dy = (r.height / 2 - view.panY) / view.zoom;
+    const rad = (view.rot || 0) * Math.PI / 180;
+    const cos = Math.cos(rad), sin = Math.sin(rad);
+    return { x: dx * cos + dy * sin, y: -dx * sin + dy * cos };
+  }
+  function shortestAngleDelta(fromDeg, toDeg) {
+    let d = ((toDeg - fromDeg) % 360 + 540) % 360 - 180;
+    return Object.is(d, -0) ? 0 : d;
+  }
   function screenToWorld(sx, sy) {
     const r = viewport.getBoundingClientRect();
-    return { x: (sx - r.left - view.panX) / view.zoom, y: (sy - r.top - view.panY) / view.zoom };
+    const dx = (sx - r.left - view.panX) / view.zoom;
+    const dy = (sy - r.top - view.panY) / view.zoom;
+    const rot = view.rot || 0;
+    if (!rot) return { x: dx, y: dy };
+    const rad = rot * Math.PI / 180, cos = Math.cos(rad), sin = Math.sin(rad);
+    return { x: dx * cos + dy * sin, y: -dx * sin + dy * cos };
   }
-  function applyTransform() {
-    worldEl.style.transform = `translate3d(${view.panX}px, ${view.panY}px, 0) scale(${view.zoom})`;
+  function applyTransform(isAnimating = false) {
+    const rot = view.rot || 0;
+    if (isAnimating) {
+      worldEl.style.willChange = 'transform';
+      worldEl.style.transform = rot
+        ? `translate3d(${view.panX}px, ${view.panY}px, 0) rotate(${rot}deg) scale(${view.zoom})`
+        : `translate3d(${view.panX}px, ${view.panY}px, 0) scale(${view.zoom})`;
+    } else {
+      worldEl.style.willChange = 'auto';
+      worldEl.style.transform = rot
+        ? `translate(${view.panX.toFixed(2)}px, ${view.panY.toFixed(2)}px) rotate(${rot.toFixed(3)}deg) scale(${view.zoom.toFixed(4)})`
+        : `translate(${view.panX.toFixed(2)}px, ${view.panY.toFixed(2)}px) scale(${view.zoom.toFixed(4)})`;
+    }
     const step = 28 * view.zoom;
     bgLayer.style.backgroundSize = `${step}px ${step}px`;
     bgLayer.style.backgroundPosition = `${view.panX}px ${view.panY}px`;
@@ -2087,22 +2326,62 @@
     document.getElementById('btn-zoom-reset').textContent = `${Math.round(view.zoom * 100)}%`;
     document.getElementById('btn-bg-mode').textContent = view.bgMode === 'dots' ? '점' : view.bgMode === 'grid' ? '격자' : '무지';
     if (view.minimapOpen) renderMinimap();
-    if (board.spotlight.active && board.spotlight.by === profile.id && profile.role === 'teacher') broadcastSpotlightNow();
+    if (!slideshowActive && board.spotlight.active && board.spotlight.by === profile.id && profile.role === 'teacher') broadcastSpotlightNow();
   }
   let spotlightTimer = null;
   function broadcastSpotlightNow() {
     clearTimeout(spotlightTimer);
     spotlightTimer = setTimeout(() => {
       const r = viewport.getBoundingClientRect();
-      board.spotlight = { active: true, by: profile.id, cx: (r.width / 2 - view.panX) / view.zoom, cy: (r.height / 2 - view.panY) / view.zoom, zoom: view.zoom };
+      const c = getViewportWorldCenter(r);
+      board.spotlight = { active: true, by: profile.id, cx: c.x, cy: c.y, zoom: view.zoom, rot: view.rot || 0 };
       sendSyncPacket({ type: 'spotlight', spotlight: board.spotlight });
     }, 90);
   }
-  function applySpotlightView(sp) {
+  let cameraAnimRaf = null;
+  function animateCameraTo(cx, cy, targetZoom, duration = 680, targetRot = 0) {
+    if (cameraAnimRaf) { cancelAnimationFrame(cameraAnimRaf); cameraAnimRaf = null; }
     const r = viewport.getBoundingClientRect();
-    view.zoom = clamp(sp.zoom || 1, 0.25, 3);
-    view.panX = r.width / 2 - sp.cx * view.zoom; view.panY = r.height / 2 - sp.cy * view.zoom;
-    applyTransform();
+    if (!r.width || !r.height) return;
+    const endZoom = clamp(targetZoom || 1, 0.2, 6);
+    const endRot = Number(targetRot) || 0;
+    if (!duration || duration <= 0 || typeof requestAnimationFrame !== 'function') {
+      view.zoom = endZoom; view.rot = endRot;
+      const p = worldCenterToPan(cx, cy, endZoom, endRot, r);
+      view.panX = p.panX; view.panY = p.panY;
+      applyTransform(); return;
+    }
+    const startC = getViewportWorldCenter(r);
+    const startZoom = view.zoom;
+    const startRot = view.rot || 0;
+    const dRot = shortestAngleDelta(startRot, endRot);
+    const t0 = performance.now();
+    const ease = t => t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
+    const step = (now) => {
+      const p = clamp((now - t0) / duration, 0, 1);
+      const e = ease(p);
+      const curCx = startC.x + (cx - startC.x) * e;
+      const curCy = startC.y + (cy - startC.y) * e;
+      const curZoom = startZoom + (endZoom - startZoom) * e;
+      const curRot = startRot + dRot * e;
+      const pan = worldCenterToPan(curCx, curCy, curZoom, curRot, r);
+      view.zoom = curZoom; view.rot = curRot;
+      view.panX = pan.panX; view.panY = pan.panY;
+      if (p < 1) {
+        applyTransform(true);
+        cameraAnimRaf = requestAnimationFrame(step);
+      } else {
+        view.rot = endRot;
+        cameraAnimRaf = null;
+        applyTransform(false);
+        // Trigger clean vector re-rasterization on Chromium after zoom settles
+        void worldEl.offsetHeight;
+      }
+    };
+    cameraAnimRaf = requestAnimationFrame(step);
+  }
+  function applySpotlightView(sp) {
+    animateCameraTo(sp.cx, sp.cy, sp.zoom || 1, 620, Number(sp.rot) || 0);
   }
   function zoomAt(sx, sy, newZoom) {
     newZoom = clamp(newZoom, 0.25, 3);
@@ -2123,7 +2402,7 @@
     const bw = Math.max(220, maxX - minX), bh = Math.max(160, maxY - minY);
     const padX = Math.min(100, r.width * 0.11), padY = Math.min(130, r.height * 0.15);
     const scale = clamp(Math.min((r.width - padX * 2) / bw, (r.height - padY * 2) / bh), 0.25, 1.3);
-    view.zoom = scale; view.panX = (r.width - bw * scale) / 2 - minX * scale; view.panY = (r.height - bh * scale) / 2 - minY * scale + 6;
+    view.rot = 0; view.zoom = scale; view.panX = (r.width - bw * scale) / 2 - minX * scale; view.panY = (r.height - bh * scale) / 2 - minY * scale + 6;
     applyTransform();
   }
 
@@ -2142,12 +2421,37 @@
     return `<svg class="shape-svg" viewBox="0 0 ${w} ${h}" preserveAspectRatio="none">${body}</svg>`;
   }
 
+  function normalizeDeg(deg) {
+    let d = Math.round(Number(deg) || 0) % 360;
+    if (d > 180) d -= 360;
+    if (d <= -180) d += 360;
+    return Object.is(d, -0) ? 0 : d;
+  }
+  function rotatePoint(px, py, cx, cy, deg) {
+    if (!deg) return { x: px, y: py };
+    const rad = deg * Math.PI / 180, cos = Math.cos(rad), sin = Math.sin(rad);
+    const dx = px - cx, dy = py - cy;
+    return { x: cx + dx * cos - dy * sin, y: cy + dx * sin + dy * cos };
+  }
+  function getNodeBoundsAABB(n) {
+    const w = n.w || 160, h = n.collapsed ? 40 : (n.h || 100);
+    const cx = n.x + w / 2, cy = n.y + h / 2;
+    const deg = n.type === 'section' ? 0 : (Number(n.rotation) || 0);
+    if (!deg) return { x: n.x, y: n.y - (n.type === 'section' ? 32 : 0), w, h: h + (n.type === 'section' ? 32 : 0), cx, cy };
+    const pts = [[n.x, n.y], [n.x + w, n.y], [n.x + w, n.y + h], [n.x, n.y + h]].map(([px, py]) => rotatePoint(px, py, cx, cy, deg));
+    const xs = pts.map(p => p.x), ys = pts.map(p => p.y);
+    const minX = Math.min(...xs), maxX = Math.max(...xs), minY = Math.min(...ys), maxY = Math.max(...ys);
+    return { x: minX, y: minY, w: maxX - minX, h: maxY - minY, cx, cy };
+  }
   function getNodeAnchor(n, port) {
     const w = n.w || 160, h = n.collapsed ? 4 : (n.h || 100);
-    if (port === 'top') return { x: n.x + w / 2, y: n.y };
-    if (port === 'bottom') return { x: n.x + w / 2, y: n.y + h };
-    if (port === 'left') return { x: n.x, y: n.y + h / 2 };
-    return { x: n.x + w, y: n.y + h / 2 };
+    let px = n.x + w, py = n.y + h / 2;
+    if (port === 'top') { px = n.x + w / 2; py = n.y; }
+    else if (port === 'bottom') { px = n.x + w / 2; py = n.y + h; }
+    else if (port === 'left') { px = n.x; py = n.y + h / 2; }
+    const deg = n.type === 'section' ? 0 : (Number(n.rotation) || 0);
+    if (!deg) return { x: px, y: py };
+    return rotatePoint(px, py, n.x + w / 2, n.y + h / 2, deg);
   }
   function bestPortPair(a, b) {
     const dx = (b.x + (b.w || 160) / 2) - (a.x + (a.w || 160) / 2);
@@ -2212,6 +2516,7 @@
     renderNodes(); renderConnectors(); renderDrawings(); renderSelection();
     renderPropbar(); renderBanners(); renderParticipants(); renderVotingPanel();
     if (drawerOpen) renderDrawer();
+    if (document.getElementById('slideshow-panel')?.classList.contains('open')) renderSlideshowPanel();
     applyTransform();
   }
 
@@ -2226,6 +2531,9 @@
       el.style.left = `${node.x}px`; el.style.top = `${node.y}px`;
       el.style.width = `${node.w || 160}px`; el.style.height = `${node.h || 100}px`;
       el.style.zIndex = String(node.z || 1);
+      const rot = node.type === 'section' ? 0 : (Number(node.rotation) || 0);
+      if (rot) { el.style.transform = `rotate(${rot}deg)`; el.style.transformOrigin = 'center center'; }
+      else { el.style.transform = ''; }
       const isSel = selectedIds.has(node.id);
 
       if (node.type === 'section') {
@@ -2407,22 +2715,55 @@
     }
     const selNodes = board.nodes.filter(n => selectedIds.has(n.id));
     if (!selNodes.length) return;
+    if (selNodes.length === 1) {
+      const n = selNodes[0], w = n.w || 160, h = n.collapsed ? 4 : (n.h || 100);
+      const cx = n.x + w / 2, cy = n.y + h / 2;
+      const deg = n.type === 'section' ? 0 : (Number(n.rotation) || 0);
+      const box = document.createElement('div');
+      box.className = 'selection-box';
+      box.style.left = `${n.x - 2}px`; box.style.top = `${n.y - 2}px`;
+      box.style.width = `${w + 4}px`; box.style.height = `${h + 4}px`;
+      if (deg) { box.style.transform = `rotate(${deg}deg)`; box.style.transformOrigin = 'center center'; }
+      selectionLayer.appendChild(box);
+      if (canEditNode(n) && !n.collapsed) {
+        [['nw', n.x, n.y], ['n', n.x+w/2, n.y], ['ne', n.x+w, n.y], ['e', n.x+w, n.y+h/2], ['se', n.x+w, n.y+h], ['s', n.x+w/2, n.y+h], ['sw', n.x, n.y+h], ['w', n.x, n.y+h/2]].forEach(([dir, x, y]) => {
+          const rp = rotatePoint(x, y, cx, cy, deg);
+          const hEl = document.createElement('div');
+          hEl.className = 'resize-handle'; hEl.dataset.dir = dir; hEl.dataset.nodeId = n.id;
+          hEl.style.left = `${rp.x}px`; hEl.style.top = `${rp.y}px`;
+          selectionLayer.appendChild(hEl);
+        });
+        if (n.type !== 'section') {
+          const stemTop = rotatePoint(cx, n.y - 26, cx, cy, deg);
+          const stemBase = rotatePoint(cx, n.y, cx, cy, deg);
+          const stem = document.createElement('div');
+          stem.className = 'rotate-stem';
+          stem.style.left = `${stemBase.x - 1}px`;
+          stem.style.top = `${stemBase.y - 26}px`;
+          stem.style.transform = `rotate(${deg}deg)`;
+          selectionLayer.appendChild(stem);
+          const rEl = document.createElement('div');
+          rEl.className = 'rotate-handle';
+          rEl.dataset.nodeId = n.id;
+          rEl.title = '드래그하여 회전 (Shift: 15° 단위)';
+          rEl.style.left = `${stemTop.x}px`; rEl.style.top = `${stemTop.y}px`;
+          rEl.innerHTML = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><polyline points="21 3 21 9 15 9"/></svg>`;
+          selectionLayer.appendChild(rEl);
+        }
+      }
+      return;
+    }
     let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
-    selNodes.forEach(n => { minX = Math.min(minX, n.x); minY = Math.min(minY, n.y); maxX = Math.max(maxX, n.x + (n.w || 160)); maxY = Math.max(maxY, n.y + (n.collapsed ? 4 : (n.h || 100))); });
+    selNodes.forEach(n => {
+      const bb = getNodeBoundsAABB(n);
+      minX = Math.min(minX, bb.x); minY = Math.min(minY, bb.y);
+      maxX = Math.max(maxX, bb.x + bb.w); maxY = Math.max(maxY, bb.y + bb.h);
+    });
     const box = document.createElement('div');
     box.className = 'selection-box';
     box.style.left = `${minX - 2}px`; box.style.top = `${minY - 2}px`;
     box.style.width = `${maxX - minX + 4}px`; box.style.height = `${maxY - minY + 4}px`;
     selectionLayer.appendChild(box);
-    if (selNodes.length === 1 && canEditNode(selNodes[0]) && !selNodes[0].collapsed) {
-      const n = selNodes[0], w = n.w || 160, h = n.h || 100;
-      [['nw', n.x, n.y], ['n', n.x+w/2, n.y], ['ne', n.x+w, n.y], ['e', n.x+w, n.y+h/2], ['se', n.x+w, n.y+h], ['s', n.x+w/2, n.y+h], ['sw', n.x, n.y+h], ['w', n.x, n.y+h/2]].forEach(([dir, x, y]) => {
-        const hEl = document.createElement('div');
-        hEl.className = 'resize-handle'; hEl.dataset.dir = dir; hEl.dataset.nodeId = n.id;
-        hEl.style.left = `${x}px`; hEl.style.top = `${y}px`;
-        selectionLayer.appendChild(hEl);
-      });
-    }
   }
 
   function renderCursors() {
@@ -2672,11 +3013,15 @@
         html += SECTION_COLORS.map(c => `<div class="swatch${n.color === c ? ' active' : ''}" data-prop="color" data-val="${c}" style="background:${c};"></div>`).join('');
         html += `<div class="divider-v"></div><button class="prop-btn" data-prop="sec-share" title="이 섹션 공유 링크·QR">공유 링크</button><button class="prop-btn" data-prop="sec-gather" title="학생들을 이 섹션으로 모으기">모으기</button>`;
       }
-      html += `<div class="divider-v"></div><button class="prop-btn" data-prop="forward">앞</button><button class="prop-btn" data-prop="back">뒤</button><button class="prop-btn" data-prop="dup">복제</button>`;
+      if (n.type !== 'section') {
+        const curRot = normalizeDeg(n.rotation || 0);
+        html += `<div class="divider-v"></div><button class="prop-btn" data-prop="rot-left" title="왼쪽으로 90° 회전">↺</button><button class="prop-btn" data-prop="rot-right" title="오른쪽으로 90° 회전">↻</button><button class="prop-btn" data-prop="rot-reset" title="회전 0°로 초기화" style="font-size:11px;min-width:38px;">${curRot}°</button>`;
+      }
+      html += `<div class="divider-v"></div><button class="prop-btn" data-prop="add-slide" title="슬라이드쇼에 추가">＋슬라이드</button><button class="prop-btn" data-prop="forward">앞</button><button class="prop-btn" data-prop="back">뒤</button><button class="prop-btn" data-prop="dup">복제</button>`;
       if (profile.role === 'teacher') html += `<button class="prop-btn${n.locked ? ' active' : ''}" data-prop="lock">${n.locked ? '해제' : '잠금'}</button>`;
       html += `<button class="prop-btn danger" data-prop="delete">삭제</button>`;
     } else {
-      html += `<span style="font-size:12px;font-weight:700;padding:0 4px;">${selNodes.length}개 선택됨</span><div class="divider-v"></div><button class="prop-btn" data-prop="dup">복제</button><button class="prop-btn danger" data-prop="delete">삭제</button>`;
+      html += `<span style="font-size:12px;font-weight:700;padding:0 4px;">${selNodes.length}개 선택됨</span><div class="divider-v"></div><button class="prop-btn" data-prop="add-slide" title="선택 영역을 슬라이드쇼에 추가">＋슬라이드</button><button class="prop-btn" data-prop="dup">복제</button><button class="prop-btn danger" data-prop="delete">삭제</button>`;
     }
     propbarEl.innerHTML = html; propbarEl.classList.add('visible');
     propbarEl.querySelectorAll('[data-prop]').forEach(el => {
@@ -2691,6 +3036,7 @@
     if (prop === 'open-comment') { const id = [...selectedIds][0]; if (id) openDrawer('comments', id); return; }
     if (prop === 'sec-share') { const id = [...selectedIds][0]; if (id) openSectionShareModal(id); return; }
     if (prop === 'sec-gather') { const id = [...selectedIds][0]; if (id) gatherToSection(id); return; }
+    if (prop === 'add-slide') { addSelectedToSlides(); return; }
     if (selectedConnectorId) {
       if (isReadOnly()) return showToast('읽기 전용 모드입니다.', 'error');
       const c = board.connectors.find(x => x.id === selectedConnectorId); if (!c) return;
@@ -2707,7 +3053,10 @@
     if (prop === 'delete') { deleteSelected(); return; }
     if (prop === 'dup') { duplicateSelected(); return; }
     pushHistory();
-    if (prop === 'forward') { const maxZ = Math.max(0, ...board.nodes.map(n => n.z || 0)); targets.forEach(n => { n.z = maxZ + 1; }); }
+    if (prop === 'rot-left') { targets.forEach(n => { if (n.type !== 'section') n.rotation = normalizeDeg((n.rotation || 0) - 90); }); }
+    else if (prop === 'rot-right') { targets.forEach(n => { if (n.type !== 'section') n.rotation = normalizeDeg((n.rotation || 0) + 90); }); }
+    else if (prop === 'rot-reset') { targets.forEach(n => { if (n.type !== 'section') n.rotation = 0; }); }
+    else if (prop === 'forward') { const maxZ = Math.max(0, ...board.nodes.map(n => n.z || 0)); targets.forEach(n => { n.z = maxZ + 1; }); }
     else if (prop === 'back') { const minZ = Math.min(1, ...board.nodes.map(n => n.z || 1)); targets.forEach(n => { n.z = Math.max(0, minZ - 1); }); }
     else if (prop === 'lock') targets.forEach(n => { n.locked = !n.locked; });
     else targets.forEach(n => {
@@ -3027,6 +3376,19 @@
       gesture = { type: 'pan', startX: e.clientX, startY: e.clientY, origPanX: view.panX, origPanY: view.panY };
       viewport.classList.add('panning'); return;
     }
+    const rotHandle = e.target.closest('.rotate-handle');
+    if (rotHandle) {
+      const n = board.nodes.find(x => x.id === rotHandle.dataset.nodeId);
+      if (n && n.type !== 'section' && canEditNode(n)) {
+        pushHistory();
+        const cx = n.x + (n.w || 160) / 2, cy = n.y + (n.h || 100) / 2;
+        const startAngle = Math.atan2(wPt.y - cy, wPt.x - cx) * 180 / Math.PI;
+        gesture = { type: 'rotate', node: n, cx, cy, startAngle, origRot: Number(n.rotation) || 0 };
+        const badge = document.getElementById('rotate-badge');
+        if (badge) { badge.textContent = `${normalizeDeg(n.rotation || 0)}°`; badge.style.left = `${e.clientX}px`; badge.style.top = `${e.clientY}px`; badge.classList.add('show'); }
+      }
+      return;
+    }
     const handle = e.target.closest('.resize-handle');
     if (handle) {
       const n = board.nodes.find(x => x.id === handle.dataset.nodeId);
@@ -3111,6 +3473,17 @@
         }
         renderConnectors(); renderSelection();
       }
+    } else if (gesture.type === 'rotate') {
+      const n = gesture.node;
+      const curAngle = Math.atan2(wPt.y - gesture.cy, wPt.x - gesture.cx) * 180 / Math.PI;
+      let nextRot = gesture.origRot + (curAngle - gesture.startAngle);
+      if (e.shiftKey) nextRot = Math.round(nextRot / 15) * 15;
+      n.rotation = normalizeDeg(nextRot);
+      const el = document.querySelector(`[data-id="${n.id}"]`);
+      if (el) { el.style.transform = n.rotation ? `rotate(${n.rotation}deg)` : ''; el.style.transformOrigin = 'center center'; }
+      const badge = document.getElementById('rotate-badge');
+      if (badge) { badge.textContent = `${n.rotation}°`; badge.style.left = `${e.clientX}px`; badge.style.top = `${e.clientY}px`; }
+      renderConnectors(); renderSelection();
     } else if (gesture.type === 'resize') {
       const n = gesture.node, o = gesture.orig, dx = wPt.x - gesture.startW.x, dy = wPt.y - gesture.startW.y;
       const minW = n.type === 'stamp' ? 32 : 70, minH = n.type === 'stamp' ? 32 : 40;
@@ -3152,7 +3525,10 @@
     pointers.delete(e.pointerId); if (pointers.size < 2) lastPinch = null;
     if (!gesture) return;
     const wPt = screenToWorld(e.clientX, e.clientY); viewport.classList.remove('panning');
-    if ((gesture.type === 'drag' && gesture.moved) || gesture.type === 'resize' || (gesture.type === 'erase' && gesture.erased)) { commitChange(); if (view.minimapOpen) renderMinimap(); }
+    if (gesture.type === 'rotate') {
+      document.getElementById('rotate-badge')?.classList.remove('show');
+      renderPropbar(); commitChange(); if (view.minimapOpen) renderMinimap();
+    } else if ((gesture.type === 'drag' && gesture.moved) || gesture.type === 'resize' || (gesture.type === 'erase' && gesture.erased)) { commitChange(); if (view.minimapOpen) renderMinimap(); }
     else if (gesture.type === 'draw') { pushHistory(); board.drawings.push(gesture.stroke); renderDrawings(); commitChange(); }
     else if (gesture.type === 'connect') {
       const els = document.elementsFromPoint(e.clientX, e.clientY);
@@ -3210,6 +3586,15 @@
   window.addEventListener('keydown', (e) => {
     const tag = (e.target.tagName || '').toLowerCase();
     if (tag === 'input' || tag === 'textarea' || e.target.isContentEditable) return;
+    if (slideshowActive) {
+      const pk = e.key.toLowerCase();
+      if (pk === 'arrowright' || pk === ' ' || pk === 'pagedown') { e.preventDefault(); nextSlide(); return; }
+      if (pk === 'arrowleft' || pk === 'pageup') { e.preventDefault(); prevSlide(); return; }
+      if (pk === 'home') { e.preventDefault(); goToSlide(0); return; }
+      if (pk === 'end') { e.preventDefault(); goToSlide((board.slides || []).length - 1); return; }
+      if (pk === 'escape') { e.preventDefault(); stopSlideshow(); return; }
+      return;
+    }
     if (e.code === 'Space' && !spaceHeld) { spaceHeld = true; viewport.classList.add('space-pan'); e.preventDefault(); return; }
     const k = e.key.toLowerCase();
     if ((e.ctrlKey || e.metaKey) && k === 'z') { e.preventDefault(); e.shiftKey ? redo() : undo(); return; }
@@ -3220,6 +3605,7 @@
     if (k === 'delete' || k === 'backspace') { e.preventDefault(); deleteSelected(); return; }
     if (k === 'escape') { closePopovers(); selectedIds.clear(); selectedConnectorId = null; renderAll(); return; }
     if (k === 'n') { e.preventDefault(); openQuickAdd(); return; }
+    if (k === 'p') { e.preventDefault(); toggleSlideshowPanel(); return; }
     const map = { v: 'select', h: 'hand', s: 'sticky', r: 'shape', c: 'connector', t: 'text', d: 'draw', e: 'eraser', f: 'section' };
     if (map[k]) setTool(map[k]);
   });
@@ -3270,16 +3656,33 @@
     if (type.startsWith('image/')) {
       const reader = new FileReader();
       reader.onload = () => {
+        const rawUrl = reader.result;
+        const keepRaw = type === 'image/svg+xml' || type === 'image/gif' || ['svg', 'gif'].includes(ext);
         const img = new Image();
         img.onload = () => {
-          let w = img.width, h = img.height;
-          if (w > 960 || h > 960) { const r = Math.min(960 / w, 960 / h); w = Math.round(w * r); h = Math.round(h * r); }
-          const cv = document.createElement('canvas'); cv.width = w; cv.height = h; cv.getContext('2d').drawImage(img, 0, 0, w, h);
-          const dw = Math.min(340, w), dh = Math.round(dw * (h / w));
+          let w = img.width || 320, h = img.height || 240;
+          const dw = Math.min(340, w), dh = Math.max(40, Math.round(dw * (h / w)));
           const pos = centerWorldPos(dw, dh, wx, wy);
-          addMediaNode({ id: uid('img'), type: 'image', ...pos, w: dw, h: dh, src: cv.toDataURL('image/jpeg', 0.82), alt: name }, '이미지');
+          if (keepRaw) {
+            addMediaNode({ id: uid('img'), type: 'image', ...pos, w: dw, h: dh, src: rawUrl, alt: name }, '이미지');
+            return;
+          }
+          if (w > 1600 || h > 1600) { const r = Math.min(1600 / w, 1600 / h); w = Math.round(w * r); h = Math.round(h * r); }
+          const cv = document.createElement('canvas'); cv.width = w; cv.height = h;
+          const ctx = cv.getContext('2d');
+          ctx.clearRect(0, 0, w, h);
+          ctx.drawImage(img, 0, 0, w, h);
+          let hasAlpha = (type === 'image/png' || type === 'image/webp' || ['png', 'webp'].includes(ext));
+          if (!hasAlpha) {
+            try {
+              const px = ctx.getImageData(0, 0, Math.min(w, 64), Math.min(h, 64)).data;
+              for (let i = 3; i < px.length; i += 16) { if (px[i] < 250) { hasAlpha = true; break; } }
+            } catch {}
+          }
+          const outSrc = hasAlpha ? cv.toDataURL('image/png') : cv.toDataURL('image/jpeg', 0.84);
+          addMediaNode({ id: uid('img'), type: 'image', ...pos, w: dw, h: dh, src: outSrc, alt: name }, '이미지');
         };
-        img.src = reader.result;
+        img.src = rawUrl;
       };
       reader.readAsDataURL(file);
     } else if (type.startsWith('audio/') || ['mp3', 'wav', 'ogg', 'm4a'].includes(ext)) {
@@ -3626,9 +4029,7 @@
     const scale = clamp(Math.min((r.width - padX * 2) / w, (r.height - padY * 2) / h), 0.35, 1.4);
     const cx = sec.x + w / 2;
     const cy = sec.y + (sec.collapsed ? 0 : (sec.h || 240)) / 2 - 14;
-    view.zoom = scale;
-    view.panX = r.width / 2 - cx * scale;
-    view.panY = r.height / 2 - cy * scale;
+    animateCameraTo(cx, cy, scale, opts.instant ? 0 : 420);
     if (opts.select) {
       selectedIds = new Set([sec.id]);
       selectedConnectorId = null;
@@ -3751,6 +4152,9 @@
         focusSectionById(sid, { select: true });
       } else if (action === 'gather') {
         gatherToSection(sid);
+      } else if (action === 'add-slide') {
+        addNodeToSlides(sec.id);
+        openSlideshowPanel();
       } else if (action === 'rename') {
         selectedIds = new Set([sid]);
         renderSelection();
@@ -3762,6 +4166,301 @@
       }
     });
   });
+
+
+  /* =========================================================
+     SLIDESHOW / PRESENTATION MODE (슬라이드쇼 순차 확대 발표)
+  ========================================================= */
+  let slideshowActive = false;
+  let currentSlideIdx = 0;
+  let ssAutoTimer = null;
+  let presentingUnrotateNodeId = null;
+
+  function setPresentingUnrotateNode(nodeId) {
+    if (presentingUnrotateNodeId && presentingUnrotateNodeId !== nodeId) {
+      const prevEl = document.querySelector(`[data-id="${presentingUnrotateNodeId}"]`);
+      if (prevEl) prevEl.classList.remove('slide-unrotated');
+    }
+    presentingUnrotateNodeId = nodeId || null;
+    if (presentingUnrotateNodeId) {
+      const nextEl = document.querySelector(`[data-id="${presentingUnrotateNodeId}"]`);
+      if (nextEl) nextEl.classList.add('slide-unrotated');
+    }
+  }
+
+  function ensureSlidesArray() {
+    if (!Array.isArray(board.slides)) board.slides = [];
+    return board.slides;
+  }
+
+  function getSlideLabelForNode(n) {
+    if (!n) return '삭제된 개체';
+    if (n.type === 'section') return `섹션: ${n.title || '이름 없음'}`;
+    if (n.type === 'sticky') return (n.text || '빈 메모').trim().replace(/\s+/g, ' ').slice(0, 26);
+    if (n.type === 'shape') return (n.text || '도형').trim().replace(/\s+/g, ' ').slice(0, 26);
+    if (n.type === 'text') return (n.text || '텍스트').trim().replace(/\s+/g, ' ').slice(0, 26);
+    if (n.type === 'image') return n.alt || '이미지';
+    if (n.type === 'audio' || n.type === 'video' || n.type === 'pdf' || n.type === 'link') return n.title || n.type.toUpperCase();
+    return n.stamp ? `스탬프 ${n.stamp}` : '개체';
+  }
+
+  function addNodeToSlides(nodeId) {
+    const n = board.nodes.find(x => x.id === nodeId);
+    if (!n) return;
+    const slides = ensureSlidesArray();
+    slides.push({ id: uid('sl'), title: getSlideLabelForNode(n), mode: 'node', nodeId: n.id });
+    renderSlideshowPanel(); commitChange();
+    showToast(`슬라이드 ${slides.length}번으로 추가되었습니다.`, 'success');
+  }
+
+  function addSelectedToSlides() {
+    const selNodes = board.nodes.filter(n => selectedIds.has(n.id));
+    if (!selNodes.length) {
+      addCurrentViewportToSlides();
+      return;
+    }
+    const slides = ensureSlidesArray();
+    if (selNodes.length === 1) {
+      addNodeToSlides(selNodes[0].id);
+      return;
+    }
+    let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
+    selNodes.forEach(n => {
+      const bb = getNodeBoundsAABB(n);
+      minX = Math.min(minX, bb.x); minY = Math.min(minY, bb.y);
+      maxX = Math.max(maxX, bb.x + bb.w); maxY = Math.max(maxY, bb.y + bb.h);
+    });
+    slides.push({
+      id: uid('sl'),
+      title: `선택 영역 (${selNodes.length}개 개체)`,
+      mode: 'area',
+      x: Math.round(minX), y: Math.round(minY),
+      w: Math.round(Math.max(120, maxX - minX)),
+      h: Math.round(Math.max(90, maxY - minY))
+    });
+    renderSlideshowPanel(); commitChange();
+    showToast(`선택 영역이 슬라이드 ${slides.length}번으로 추가되었습니다.`, 'success');
+  }
+
+  function addCurrentViewportToSlides() {
+    const r = viewport.getBoundingClientRect();
+    const tl = screenToWorld(r.left, r.top);
+    const br = screenToWorld(r.left + r.width, r.top + r.height);
+    const slides = ensureSlidesArray();
+    slides.push({
+      id: uid('sl'),
+      title: `화면 영역 ${slides.length + 1}`,
+      mode: 'area',
+      x: Math.round(tl.x), y: Math.round(tl.y),
+      w: Math.round(Math.max(120, br.x - tl.x)),
+      h: Math.round(Math.max(90, br.y - tl.y))
+    });
+    renderSlideshowPanel(); commitChange();
+    showToast(`현재 화면 영역이 슬라이드 ${slides.length}번으로 추가되었습니다.`, 'success');
+  }
+
+  function buildSlidesFromSections() {
+    const secs = board.nodes.filter(n => n.type === 'section')
+      .sort((a, b) => (Math.abs(a.y - b.y) > 120 ? a.y - b.y : a.x - b.x));
+    if (!secs.length) return showToast('보드에 섹션이 없습니다. 섹션을 먼저 추가해 주세요.');
+    board.slides = secs.map(s => ({
+      id: uid('sl'),
+      title: s.title || '섹션',
+      mode: 'node',
+      nodeId: s.id
+    }));
+    renderSlideshowPanel(); commitChange();
+    showToast(`섹션 ${secs.length}개로 슬라이드를 구성했습니다.`, 'success');
+  }
+
+  function getSlideTargetCamera(slide) {
+    const r = viewport.getBoundingClientRect();
+    if (!r.width || !r.height) return null;
+    const targetW = r.width * 0.80;
+    const targetH = r.height * 0.80;
+    if (slide.mode === 'node') {
+      const n = board.nodes.find(x => x.id === slide.nodeId);
+      if (!n) return null;
+      const w = Math.max(40, n.w || 160);
+      const hBase = n.collapsed ? 40 : (n.h || 100);
+      const topOff = n.type === 'section' ? 32 : 0;
+      const h = Math.max(40, hBase + topOff);
+      const cx = n.x + (n.w || 160) / 2;
+      const cy = n.y - topOff / 2 + hBase / 2;
+      const nodeRot = n.type === 'section' ? 0 : (Number(n.rotation) || 0);
+      const scale = clamp(Math.min(targetW / w, targetH / h), 0.2, 6);
+      return { cx, cy, zoom: scale, rot: -nodeRot, title: slide.title || getSlideLabelForNode(n) };
+    }
+    const w = Math.max(60, slide.w || 400), h = Math.max(60, slide.h || 300);
+    const scale = clamp(Math.min(targetW / w, targetH / h), 0.2, 6);
+    return { cx: (slide.x || 0) + w / 2, cy: (slide.y || 0) + h / 2, zoom: scale, rot: 0, title: slide.title || '영역' };
+  }
+
+  function focusSlide(idx, opts = {}) {
+    const slides = ensureSlidesArray();
+    if (!slides.length) return false;
+    currentSlideIdx = clamp(idx, 0, slides.length - 1);
+    const slide = slides[currentSlideIdx];
+    const cam = getSlideTargetCamera(slide);
+    if (!cam) {
+      if (!opts.silent) showToast(`"${slide.title}" 개체를 찾을 수 없습니다.`);
+      return false;
+    }
+    animateCameraTo(cam.cx, cam.cy, cam.zoom, opts.instant ? 0 : 720, cam.rot || 0);
+    if (slideshowActive) {
+      const syncChk = document.getElementById('ss-sync-toggle');
+      if (syncChk?.checked && profile.role === 'teacher') {
+        const sp = { active: true, by: profile.id, sectionTitle: cam.title, cx: cam.cx, cy: cam.cy, zoom: cam.zoom, rot: cam.rot || 0 };
+        board.spotlight = sp;
+        sendSyncPacket({ type: 'spotlight', spotlight: sp });
+      }
+      renderPresentBar();
+    }
+    renderSlideshowPanel();
+    return true;
+  }
+
+  function startSlideshow(startIdx = 0) {
+    const slides = ensureSlidesArray();
+    if (!slides.length) {
+      buildSlidesFromSections();
+      if (!ensureSlidesArray().length) return showToast('슬라이드에 개체나 영역을 먼저 추가해 주세요.');
+    }
+    selectedIds.clear(); selectedConnectorId = null; closePopovers();
+    slideshowActive = true;
+    document.body.classList.add('presenting');
+    goToSlide(startIdx);
+  }
+
+  function stopSlideshow() {
+    slideshowActive = false;
+    stopAutoPlay();
+    document.body.classList.remove('presenting');
+    if (Math.abs(view.rot || 0) > 0.05) {
+      const r = viewport.getBoundingClientRect();
+      const c = getViewportWorldCenter(r);
+      animateCameraTo(c.x, c.y, view.zoom, 480, 0);
+    }
+    if (board.spotlight.active && board.spotlight.by === profile.id) {
+      board.spotlight.active = false;
+      sendSyncPacket({ type: 'spotlight', spotlight: board.spotlight });
+      renderBanners();
+    }
+    renderSlideshowPanel();
+  }
+
+  function goToSlide(idx) {
+    const slides = ensureSlidesArray();
+    if (!slides.length) return;
+    currentSlideIdx = ((idx % slides.length) + slides.length) % slides.length;
+    focusSlide(currentSlideIdx);
+  }
+  function nextSlide() { goToSlide(currentSlideIdx + 1); }
+  function prevSlide() { goToSlide(currentSlideIdx - 1); }
+
+  function stopAutoPlay() {
+    if (ssAutoTimer) { clearInterval(ssAutoTimer); ssAutoTimer = null; }
+    const btn = document.getElementById('pb-autoplay');
+    if (btn) btn.textContent = '▶';
+  }
+  function toggleAutoPlay() {
+    if (ssAutoTimer) { stopAutoPlay(); return; }
+    const ms = Number(document.getElementById('pb-interval')?.value || 5000);
+    ssAutoTimer = setInterval(nextSlide, ms);
+    const btn = document.getElementById('pb-autoplay');
+    if (btn) btn.textContent = '⏸';
+  }
+
+  function renderPresentBar() {
+    const slides = ensureSlidesArray();
+    const cur = slides[currentSlideIdx];
+    const titleEl = document.getElementById('pb-title');
+    const countEl = document.getElementById('pb-count');
+    const dotsEl = document.getElementById('pb-dots');
+    if (titleEl) titleEl.textContent = cur ? (cur.title || `슬라이드 ${currentSlideIdx + 1}`) : '';
+    if (countEl) countEl.textContent = `${currentSlideIdx + 1} / ${slides.length}`;
+    if (dotsEl) {
+      dotsEl.innerHTML = slides.map((s, i) => `<span class="pb-dot${i === currentSlideIdx ? ' active' : ''}" data-pb-dot="${i}" title="${escapeHtml(s.title || '')}"></span>`).join('');
+      dotsEl.querySelectorAll('[data-pb-dot]').forEach(dot => {
+        dot.addEventListener('click', () => goToSlide(Number(dot.dataset.pbDot)));
+      });
+    }
+  }
+
+  function openSlideshowPanel() {
+    document.getElementById('slideshow-panel')?.classList.add('open');
+    renderSlideshowPanel();
+  }
+  function closeSlideshowPanel() {
+    document.getElementById('slideshow-panel')?.classList.remove('open');
+  }
+  function toggleSlideshowPanel() {
+    const el = document.getElementById('slideshow-panel');
+    if (!el) return;
+    if (el.classList.contains('open')) closeSlideshowPanel();
+    else openSlideshowPanel();
+  }
+
+  function renderSlideshowPanel() {
+    const list = document.getElementById('ss-list');
+    const cntLabel = document.getElementById('ss-count-label');
+    if (!list) return;
+    const slides = ensureSlidesArray();
+    if (cntLabel) cntLabel.textContent = `${slides.length}장`;
+    if (!slides.length) {
+      list.innerHTML = `<div class="ss-empty">아직 슬라이드가 없습니다.<br>보드의 개체를 선택해 <strong>＋ 선택 개체</strong>를 누르거나<br><strong>✨ 섹션 순서대로 자동 구성</strong>을 눌러보세요.</div>`;
+      return;
+    }
+    list.innerHTML = slides.map((s, idx) => {
+      const node = s.mode === 'node' ? board.nodes.find(x => x.id === s.nodeId) : null;
+      const badge = s.mode === 'area' ? '지정 영역' : (node ? (node.type === 'section' ? '섹션' : '개체') : '개체 없음');
+      return `<div class="ss-item${idx === currentSlideIdx && slideshowActive ? ' active' : ''}" data-ss-idx="${idx}">
+        <span class="ss-num">${idx + 1}</span>
+        <div class="ss-meta">
+          <div class="ss-title">${escapeHtml(s.title || `슬라이드 ${idx + 1}`)}</div>
+          <div class="ss-sub">${badge}</div>
+        </div>
+        <div class="ss-item-btns">
+          <button class="ss-mini-btn" data-ss-act="up" data-ss-i="${idx}" title="위로 이동">↑</button>
+          <button class="ss-mini-btn" data-ss-act="down" data-ss-i="${idx}" title="아래로 이동">↓</button>
+          <button class="ss-mini-btn danger" data-ss-act="del" data-ss-i="${idx}" title="삭제">✕</button>
+        </div>
+      </div>`;
+    }).join('');
+    list.querySelectorAll('.ss-item').forEach(item => {
+      item.addEventListener('click', (e) => {
+        if (e.target.closest('[data-ss-act]')) return;
+        focusSlide(Number(item.dataset.ssIdx));
+      });
+    });
+    list.querySelectorAll('[data-ss-act]').forEach(btn => {
+      btn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        const act = btn.dataset.ssAct, i = Number(btn.dataset.ssI);
+        const arr = ensureSlidesArray();
+        if (act === 'up' && i > 0) { [arr[i - 1], arr[i]] = [arr[i], arr[i - 1]]; }
+        else if (act === 'down' && i < arr.length - 1) { [arr[i], arr[i + 1]] = [arr[i + 1], arr[i]]; }
+        else if (act === 'del') { arr.splice(i, 1); if (currentSlideIdx >= arr.length) currentSlideIdx = Math.max(0, arr.length - 1); }
+        renderSlideshowPanel(); commitChange();
+      });
+    });
+  }
+
+  document.getElementById('btn-slideshow')?.addEventListener('click', toggleSlideshowPanel);
+  document.getElementById('btn-ss-close')?.addEventListener('click', closeSlideshowPanel);
+  document.getElementById('btn-ss-add-selected')?.addEventListener('click', addSelectedToSlides);
+  document.getElementById('btn-ss-add-view')?.addEventListener('click', addCurrentViewportToSlides);
+  document.getElementById('btn-ss-from-sections')?.addEventListener('click', buildSlidesFromSections);
+  document.getElementById('btn-ss-play')?.addEventListener('click', () => startSlideshow(0));
+  document.getElementById('btn-ss-clear')?.addEventListener('click', () => {
+    board.slides = []; currentSlideIdx = 0; renderSlideshowPanel(); commitChange();
+    showToast('슬라이드 목록을 비웠습니다.');
+  });
+  document.getElementById('pb-prev')?.addEventListener('click', prevSlide);
+  document.getElementById('pb-next')?.addEventListener('click', nextSlide);
+  document.getElementById('pb-autoplay')?.addEventListener('click', toggleAutoPlay);
+  document.getElementById('pb-interval')?.addEventListener('change', () => { if (ssAutoTimer) { stopAutoPlay(); toggleAutoPlay(); } });
+  document.getElementById('pb-exit')?.addEventListener('click', stopSlideshow);
 
   function openShareModal() {
     updateShareGuide();
@@ -3982,5 +4681,5 @@
   }
 })();
 </script>
-</body>
-</html>
+
+</body></html>
