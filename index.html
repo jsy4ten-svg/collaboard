@@ -341,6 +341,7 @@
     display: flex; align-items: center; justify-content: space-between; gap: 4px;
     font-size: 10.5px; color: rgba(15,23,42,0.6); pointer-events: auto;
   }
+  .sticky-footer.no-author { justify-content: flex-end; }
   .sticky-author {
     font-weight: 700; max-width: 44%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
   }
@@ -2702,6 +2703,17 @@
   if (!roomId) roomId = 'CB-1001';
   lsSet('collaboard_last_room', roomId);
 
+  function isNoteAuthorVisible() {
+    return !board || board.showNoteAuthor !== false;
+  }
+  function normalizeShelfCol(val, colCount) {
+    const maxIdx = Math.max(0, (Number(colCount) || 3) - 1);
+    if (val === null || val === undefined || val === '') return 0;
+    const m = String(val).match(/^shelf:(\d+)$/);
+    const num = m ? Number(m[1]) : Number(val);
+    if (!Number.isFinite(num)) return 0;
+    return Math.max(0, Math.min(maxIdx, Math.trunc(num)));
+  }
   function defaultPermissions() {
     return {
       allowCreateNote: true,
@@ -2724,6 +2736,7 @@
       voting: { active: false, maxVotes: 3, ballots: {} },
       timer: { remaining: 300, duration: 300, running: false, endAt: null },
       locked: false,
+      showNoteAuthor: true,
       spotlight: { active: false, by: null, cx: 0, cy: 0, zoom: 1 },
       slides: [], // [{ id, title, mode: 'node'|'area', nodeId?, x?, y?, w?, h? }]
       curationMode: 'canvas', // 'canvas'|'wall'|'grid'|'stream'|'shelf'|'timeline'
@@ -3170,8 +3183,7 @@
       const bucketY = cols.map(() => startY + 26);
 
       stickies.forEach(n => {
-        let ci = Number.isInteger(n.shelfCol) ? n.shelfCol : 0;
-        if (ci < 0 || ci >= cols.length) ci = 0;
+        const ci = normalizeShelfCol(n.shelfCol, cols.length);
         n.shelfCol = ci;
         n.w = cardW;
         n.h = estimateStickyHeight(n.text, cardW, 128, 300);
@@ -3316,7 +3328,7 @@
             btn._qaTimer = setTimeout(() => {
               if (!document.getElementById('modal-shelf-rename')?.classList.contains('open')) {
                 qaPresetShelfCol = idx;
-                openQuickAdd();
+                openQuickAdd(idx);
               }
             }, 220);
           };
@@ -3596,6 +3608,7 @@
       voting: b.voting || { active: false, maxVotes: 3, ballots: {} },
       timer: b.timer || { remaining: 300, duration: 300, running: false, endAt: null },
       locked: !!b.locked,
+      showNoteAuthor: b.showNoteAuthor !== false,
       spotlight: b.spotlight || { active: false, by: null, cx: 0, cy: 0, zoom: 1, rot: 0 },
       slides: Array.isArray(b.slides) ? b.slides : [],
       curationMode: b.curationMode || 'canvas',
@@ -3630,6 +3643,7 @@
       comments: remoteBoard.comments || {},
       activity: Array.isArray(remoteBoard.activity) ? remoteBoard.activity : [],
       snapshots: preservedSnapshots, // Keep local snapshots intact
+      showNoteAuthor: remoteBoard.showNoteAuthor !== false,
       permissions: { ...defaultPermissions(), ...(remoteBoard.permissions || {}) },
       voting: { active: false, maxVotes: 3, ballots: {}, ...(remoteBoard.voting || {}) },
       timer: { remaining: 300, duration: 300, running: false, endAt: null, ...(remoteBoard.timer || {}) },
@@ -4378,7 +4392,7 @@
         const cx = n.x + (n.w || 160) / 2;
         const cy = n.y + (n.h || 100) / 2;
         const inBounds = cx >= sx && cx <= sx + sw && cy >= sy && cy <= sy + sh;
-        const inShelf = !!(sec._isCurationShelf && Number.isInteger(Number(sec._shelfIdx)) && (Number.isInteger(n.shelfCol) ? n.shelfCol : 0) === Number(sec._shelfIdx));
+        const inShelf = !!(sec._isCurationShelf && Number.isInteger(Number(sec._shelfIdx)) && normalizeShelfCol(n.shelfCol, (board.shelfColumns || ['주제 1', '주제 2', '주제 3']).length) === Number(sec._shelfIdx));
         if (inBounds || inShelf) {
           hiddenNodeIds.add(n.id);
           count++;
@@ -4452,7 +4466,9 @@
           voteHtml = `<div class="vote-badge ${rc}">${board.voting.active ? `<button data-vote="-1">−</button>` : ''}<span>${totalVotes}표</span>${board.voting.active ? `<button data-vote="1">+</button>` : ''}</div>`;
         }
         const spawnHtml = canCreateNote() ? `<button class="quick-spawn-btn spawn-right" data-spawn="right" data-src="${node.id}" title="오른쪽에 같은 크기 메모 추가">+</button><button class="quick-spawn-btn spawn-bottom" data-spawn="bottom" data-src="${node.id}" title="아래쪽에 같은 크기 메모 추가">+</button>` : '';
-        el.innerHTML = `${voteHtml}<div class="sticky-text" style="font-size:${fs}px;">${escapeHtml(node.text || '')}</div><div class="sticky-footer"><span class="sticky-author">${escapeHtml(node.author || '')}</span><div class="sticky-reactions">${reactHtml}</div></div>${spawnHtml}`;
+        const _showAuth = isNoteAuthorVisible();
+        const _authorHtml = _showAuth ? `<span class="sticky-author">${escapeHtml(node.author || '')}</span>` : '';
+        el.innerHTML = `${voteHtml}<div class="sticky-text" style="font-size:${fs}px;">${escapeHtml(node.text || '')}</div><div class="sticky-footer${_showAuth ? '' : ' no-author'}">${_authorHtml}<div class="sticky-reactions">${reactHtml}</div></div>${spawnHtml}`;
       } else if (node.type === 'shape') {
         el.className = `node node-shape${isSel ? ' selected' : ''}${node.locked ? ' locked' : ''}`;
         const shapeSpawn = canDrawOrShape() ? `<button class="quick-spawn-btn spawn-right" data-spawn="right" data-src="${node.id}" title="오른쪽에 같은 도형 추가">+</button><button class="quick-spawn-btn spawn-bottom" data-spawn="bottom" data-src="${node.id}" title="아래쪽에 같은 도형 추가">+</button>` : '';
@@ -4855,7 +4871,7 @@
         const list = board.comments?.[targetNode.id] || [];
         body.innerHTML = `
           <div class="thread-card" style="background:${escapeHtml(targetNode.color || '#FEF08A')}55;">
-            <div style="font-size:11px;font-weight:700;color:var(--text-muted);margin-bottom:3px;">선택된 메모 · ${escapeHtml(targetNode.author || '')}</div>
+            <div style="font-size:11px;font-weight:700;color:var(--text-muted);margin-bottom:3px;">선택된 메모${isNoteAuthorVisible() && targetNode.author ? ' · ' + escapeHtml(targetNode.author) : ''}</div>
             <div style="font-size:13px;font-weight:600;line-height:1.45;">${escapeHtml(targetNode.text || '(내용 없음)')}</div>
           </div>
           <div style="display:flex;justify-content:space-between;align-items:center;margin-top:4px;">
@@ -4901,7 +4917,7 @@
         body.innerHTML = `<div class="field-label">메모별 댓글 쓰레드</div>` + (all.length ? all.map(({ n, cnt }) => `
           <div class="thread-card" data-open-thread="${n.id}" style="cursor:pointer;">
             <div style="display:flex;justify-content:space-between;gap:6px;margin-bottom:3px;font-size:11px;font-weight:700;color:var(--text-muted);">
-              <span>${escapeHtml(n.author || '작성자')}</span>
+              <span>${isNoteAuthorVisible() ? escapeHtml(n.author || '작성자') : '익명 메모'}</span>
               <span style="color:${cnt ? 'var(--primary)' : 'inherit'};">💬 ${cnt}</span>
             </div>
             <div style="font-size:12.5px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${escapeHtml(n.text || '(빈 메모)')}</div>
@@ -5217,14 +5233,19 @@
     target.onkeydown = (ke) => { if (ke.key === 'Escape' || (ke.key === 'Enter' && node.type === 'section')) { ke.preventDefault(); target.blur(); } ke.stopPropagation(); };
   }
 
-  function openQuickAdd() {
+  function openQuickAdd(presetCol = null) {
     if (!canCreateNote()) return showToast('메모 작성 권한이 제한되어 있습니다.', 'error');
     const secSel = document.getElementById('qa-section');
     const qaLabel = document.getElementById('qa-section-label');
     if (board.curationMode === 'shelf') {
       const cols = Array.isArray(board.shelfColumns) && board.shelfColumns.length ? board.shelfColumns : ['주제 1', '주제 2', '주제 3'];
+      const rawPreset = (typeof presetCol === 'number' && Number.isFinite(presetCol))
+        ? presetCol
+        : ((typeof qaPresetShelfCol === 'number' && Number.isFinite(qaPresetShelfCol)) ? qaPresetShelfCol : 0);
+      const targetCol = normalizeShelfCol(rawPreset, cols.length);
       if (qaLabel) qaLabel.textContent = '넣을 선반(컬럼) 선택 *';
-      secSel.innerHTML = cols.map((t, i) => `<option value="shelf:${i}"${qaPresetShelfCol === i ? ' selected' : ''}>${escapeHtml(t)}</option>`).join('');
+      secSel.innerHTML = cols.map((t, i) => `<option value="shelf:${i}"${targetCol === i ? ' selected' : ''}>${escapeHtml(t)}</option>`).join('');
+      secSel.value = `shelf:${targetCol}`;
       qaPresetShelfCol = null;
     } else if (board.curationMode && board.curationMode !== 'canvas') {
       if (qaLabel) qaLabel.textContent = `자동 배치 규칙 (${CURATION_LABELS[board.curationMode] || ''})`;
@@ -5234,8 +5255,14 @@
       const secs = board.nodes.filter(n => n.type === 'section' && !n._isCurationShelf);
       secSel.innerHTML = `<option value="">현재 화면 중앙에 자유 배치</option>` + secs.map(s => `<option value="${s.id}">${escapeHtml(s.title || '섹션')}</option>`).join('');
     }
-    document.getElementById('qa-colors').innerHTML = STICKY_COLORS.map(c => `<div class="swatch${qaColor === c.hex ? ' active' : ''}" data-qac="${c.hex}" style="background:${c.hex};width:28px;height:28px;"></div>`).join('');
-    document.querySelectorAll('[data-qac]').forEach(el => el.onclick = () => { qaColor = el.dataset.qac; openQuickAdd(); });
+    const qaColorsEl = document.getElementById('qa-colors');
+    qaColorsEl.innerHTML = STICKY_COLORS.map(c => `<div class="swatch${qaColor === c.hex ? ' active' : ''}" data-qac="${c.hex}" style="background:${c.hex};width:28px;height:28px;"></div>`).join('');
+    qaColorsEl.querySelectorAll('[data-qac]').forEach(el => {
+      el.onclick = () => {
+        qaColor = el.dataset.qac;
+        qaColorsEl.querySelectorAll('[data-qac]').forEach(sw => sw.classList.toggle('active', sw.dataset.qac === qaColor));
+      };
+    });
     document.getElementById('modal-quick-add').classList.add('open');
     setTimeout(() => document.getElementById('qa-text').focus(), 40);
   }
@@ -5259,8 +5286,8 @@
     const maxZ = Math.max(0, ...board.nodes.map(n => n.z || 0));
     const node = { id: uid('st'), type: 'sticky', x, y, w: 185, h: 150, color: qaColor, text: txt, author: profile.name, authorId: profile.id, reactions: {}, createdAt: Date.now(), z: maxZ + 1 };
     if (board.curationMode === 'shelf') {
-      const m = String(secId || '').match(/^shelf:(\d+)$/);
-      node.shelfCol = m ? Number(m[1]) : 0;
+      const cols = Array.isArray(board.shelfColumns) && board.shelfColumns.length ? board.shelfColumns : ['주제 1', '주제 2', '주제 3'];
+      node.shelfCol = normalizeShelfCol(secId, cols.length);
     }
     board.nodes.push(node);
     if (board.curationMode && board.curationMode !== 'canvas') applyCurationReflow();
@@ -5282,19 +5309,24 @@
       { key: 'locked', isBoard: true, title: '학생 전체 편집 잠금', desc: '수업 마무리 시 보드를 읽기 전용으로 전환합니다.' },
       { key: 'allowCreateNote', title: '학생 메모 작성 허용', desc: '끄면 학생이 새 포스트잇을 만들 수 없습니다.' },
       { key: 'ownNotesOnly', title: '본인 메모만 수정·삭제', desc: '다른 친구가 작성한 메모를 실수로 수정하지 못하게 합니다.' },
+      { key: 'showNoteAuthor', isBoard: true, isShowAuthor: true, title: '쪽지 게시자(작성자) 이름 표시', desc: '끄면 모든 쪽지에서 게시자 이름이 숨겨지며(익명 활동용), 본인 메모 수정 권한과 데이터는 유지됩니다.' },
       { key: 'allowComments', title: '댓글·리액션 허용', desc: '학생들이 메모에 댓글 쓰레드와 이모지 반응을 남길 수 있습니다.' },
       { key: 'allowDrawAndShapes', title: '그리기·도형·이미지 허용', desc: '끄면 포스트잇 중심의 깔끔한 토론 모드가 됩니다.' }
     ];
     document.getElementById('perm-list').innerHTML = items.map(it => {
-      const on = it.isBoard ? board.locked : board.permissions[it.key];
+      const on = it.isShowAuthor ? (board.showNoteAuthor !== false) : (it.isBoard ? board.locked : board.permissions[it.key]);
       return `<div class="perm-row"><div><div class="perm-title">${it.title}</div><div class="perm-desc">${it.desc}</div></div><button class="switch${on ? ' on' : ''}" data-perm="${it.key}" ${!isTeacher ? 'disabled' : ''}></button></div>`;
     }).join('') + (!isTeacher ? `<div style="font-size:11.5px;color:var(--text-muted);text-align:center;">권한 변경은 교사 역할에서만 가능합니다.</div>` : '');
     document.querySelectorAll('[data-perm]').forEach(btn => btn.onclick = () => {
       const k = btn.dataset.perm;
+      pushHistory();
       if (k === 'locked') board.locked = !board.locked;
-      else board.permissions[k] = !board.permissions[k];
-      logActivity('보드 권한 설정 변경');
-      openPermissionsModal(); renderBanners(); commitChange();
+      else if (k === 'showNoteAuthor') {
+        board.showNoteAuthor = (board.showNoteAuthor === false);
+        showToast(board.showNoteAuthor ? '쪽지 게시자 이름을 표시합니다.' : '쪽지 게시자 이름을 숨겼습니다 (익명 모드).');
+      } else board.permissions[k] = !board.permissions[k];
+      logActivity(k === 'showNoteAuthor' ? (board.showNoteAuthor ? '쪽지 게시자 이름 표시' : '쪽지 게시자 이름 숨김') : '보드 권한 설정 변경');
+      openPermissionsModal(); renderNodes(); renderDrawer(); renderBanners(); commitChange();
     });
     document.getElementById('modal-permissions').classList.add('open');
   }
@@ -5405,10 +5437,19 @@
 
     let clone;
     if (src.type === 'sticky') {
+      let nextShelfCol = src.shelfCol;
+      if (board.curationMode === 'shelf') {
+        const cols = Array.isArray(board.shelfColumns) && board.shelfColumns.length ? board.shelfColumns : ['주제 1', '주제 2', '주제 3'];
+        if (nextShelfCol === undefined || nextShelfCol === null || nextShelfCol === '') {
+          const cx = src.x + (src.w || 240) / 2;
+          nextShelfCol = Math.floor((cx - 80) / (276 + 28));
+        }
+        nextShelfCol = normalizeShelfCol(nextShelfCol, cols.length);
+      }
       clone = {
         id: uid('st'), type: 'sticky', x: nx, y: ny, w, h,
         color: src.color || '#FEF08A', text: '', author: profile.name, authorId: profile.id,
-        shelfCol: src.shelfCol, createdAt: Date.now(), reactions: {}, z: maxZ + 1
+        shelfCol: nextShelfCol, createdAt: Date.now(), reactions: {}, z: maxZ + 1
       };
     } else {
       clone = {
@@ -5425,6 +5466,7 @@
       });
     }
     board.nodes.push(clone);
+    if (src.type === 'sticky' && board.curationMode && board.curationMode !== 'canvas') applyCurationReflow();
     selectedIds = new Set([clone.id]);
     selectedConnectorId = null;
     logActivity(`${src.type === 'sticky' ? '쪽지' : '도형'} 빠른 추가`);
@@ -8380,7 +8422,7 @@
   document.querySelectorAll('#bottom-toolbar .tool-btn[data-tool]').forEach(btn => btn.addEventListener('click', () => setTool(btn.dataset.tool)));
   document.getElementById('btn-undo').onclick = undo;
   document.getElementById('btn-redo').onclick = redo;
-  document.getElementById('btn-quick-add').onclick = openQuickAdd;
+  document.getElementById('btn-quick-add').onclick = () => openQuickAdd();
   document.getElementById('btn-qa-submit').onclick = submitQuickAdd;
   document.getElementById('qa-text').addEventListener('keydown', (e) => { if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') submitQuickAdd(); });
   document.getElementById('btn-permissions').onclick = openPermissionsModal;
