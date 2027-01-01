@@ -795,6 +795,40 @@
   .close-btn { width: 32px; height: 32px; border-radius: 50%; display: flex; align-items: center; justify-content: center; color: #64748B; }
   .close-btn:hover { background: #F1F5F9; color: var(--text); }
 
+  .ai-tpl-box {
+    background: linear-gradient(135deg, #EEF2FF 0%, #F0F9FF 100%);
+    border: 1px solid #C7D2FE; border-radius: 14px;
+    padding: 12px 14px; margin-bottom: 14px;
+    display: flex; flex-direction: column; gap: 9px;
+  }
+  .ai-tpl-head {
+    display: flex; align-items: center; gap: 8px;
+    font-size: 13px; font-weight: 800; color: #312E81;
+  }
+  .ai-tpl-badge {
+    font-size: 10px; font-weight: 800; padding: 2px 7px;
+    border-radius: 999px; background: #4F46E5; color: #fff;
+  }
+  .ai-tpl-row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+  .ai-tpl-row .text-input { flex: 1; min-width: 180px; height: 36px; background: #fff; }
+  .json-merge-err {
+    display: none; margin-top: 8px; padding: 8px 11px;
+    border-radius: 9px; background: #FEF2F2; border: 1px solid #FECACA;
+    color: #B91C1C; font-size: 12.5px; font-weight: 600; line-height: 1.45;
+  }
+  .json-merge-err.show { display: block; }
+  .json-merge-modes {
+    display: flex; gap: 12px; flex-wrap: wrap; margin: 10px 0 6px;
+    font-size: 12.5px; font-weight: 700; color: #334155;
+  }
+  .json-merge-modes label {
+    display: inline-flex; align-items: center; gap: 6px; cursor: pointer;
+    padding: 6px 10px; border-radius: 9px; border: 1px solid var(--border);
+    background: #F8FAFC;
+  }
+  .json-merge-modes label:has(input:checked) {
+    background: #EEF2FF; border-color: #818CF8; color: #312E81;
+  }
   .template-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
   .template-card {
     border: 1.5px solid var(--border); border-radius: 14px; padding: 10px;
@@ -1766,6 +1800,10 @@
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><polyline points="7 10 12 15 17 10"></polyline><line x1="12" y1="15" x2="12" y2="3"></line></svg>
       <span>JSON 백업 내보내기</span>
     </button>
+    <button class="menu-item" id="menu-ai-json-merge">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m12 3-1.912 5.813a2 2 0 0 1-1.275 1.275L3 12l5.813 1.912a2 2 0 0 1 1.275 1.275L12 21l1.912-5.813a2 2 0 0 1 1.275-1.275L21 12l-5.813-1.912a2 2 0 0 1-1.275-1.275L12 3Z"/></svg>
+      <span>AI 템플릿 · JSON 병합</span>
+    </button>
     <button class="menu-item" id="menu-import-json">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><polyline points="17 8 12 3 7 8"></polyline><line x1="12" y1="3" x2="12" y2="15"></line></svg>
       <span>JSON 파일 불러오기</span>
@@ -1876,7 +1914,45 @@
         <h2 class="modal-title">수업 · 협업 템플릿 (9종)</h2>
         <button class="close-btn" data-close="modal-templates">✕</button>
       </div>
+      <div class="ai-tpl-box" id="tpl-ai-box">
+        <div class="ai-tpl-head">
+          <span class="ai-tpl-badge">AI</span>
+          <span>AI로 맞춤 템플릿 만들기 &amp; JSON 병합</span>
+        </div>
+        <div class="ai-tpl-row">
+          <input id="ai-tpl-topic" class="text-input" type="text" maxlength="80" placeholder="주제·학년 입력 (예: 중2 환경 문제 토론 KWL — 비워둬도 됨)">
+          <button type="button" id="btn-copy-ai-prompt" class="btn-secondary" style="height:36px;padding:0 12px;border-radius:10px;font-weight:700;white-space:nowrap;">AI 템플릿 프롬프트 복사</button>
+          <button type="button" id="btn-open-json-merge" class="btn-primary" style="height:36px;padding:0 12px;border-radius:10px;font-weight:800;white-space:nowrap;">JSON 붙여넣기(병합)</button>
+        </div>
+      </div>
       <div id="template-grid" class="template-grid"></div>
+    </div>
+  </div>
+
+  <!-- AI Template / JSON Paste Merge Modal -->
+  <div id="modal-json-merge" class="modal-backdrop">
+    <div class="modal-card compact" style="max-width:560px;">
+      <div class="modal-head">
+        <h2 class="modal-title">AI · 외부 템플릿 JSON 붙여넣기(병합)</h2>
+        <button class="close-btn" data-close="modal-json-merge">✕</button>
+      </div>
+      <div class="ai-tpl-box" style="margin-bottom:10px;">
+        <div class="ai-tpl-row">
+          <input id="jm-topic-input" class="text-input" type="text" maxlength="80" placeholder="수업 주제·학년 (선택, 프롬프트에 자동 반영)">
+          <button type="button" id="btn-jm-copy-prompt" class="btn-secondary" style="height:36px;padding:0 12px;border-radius:10px;font-weight:700;white-space:nowrap;">AI 템플릿 프롬프트 복사</button>
+        </div>
+      </div>
+      <label class="field-label">JSON 코드 붙여넣기 (마크다운 코드 블록 ```json … ``` 자동 제거)</label>
+      <textarea id="json-merge-input" class="text-input" rows="8" style="width:100%;height:auto;padding:10px;font-family:ui-monospace,SFMono-Regular,Consolas,monospace;font-size:12px;line-height:1.45;resize:vertical;" placeholder='{"nodes": [{"id": "s1", "type": "section", "title": "주제", "x": 80, "y": 80, "w": 360, "h": 280, "color": "#4F46E5"}], "connectors": []}'></textarea>
+      <div class="json-merge-modes">
+        <label><input type="radio" name="jm-mode" value="merge" checked> 현재 화면 빈 공간에 병합 추가 (기존 보드 유지)</label>
+        <label><input type="radio" name="jm-mode" value="replace"> 현재 보드 덮어쓰기</label>
+      </div>
+      <div id="json-merge-error" class="json-merge-err" role="alert"></div>
+      <div style="display:flex;gap:8px;justify-content:flex-end;margin-top:12px;">
+        <button type="button" class="btn-secondary" data-close="modal-json-merge" style="padding:9px 14px;border-radius:10px;font-weight:700;">취소</button>
+        <button type="button" id="btn-json-merge-apply" class="btn-primary" style="padding:9px 16px;border-radius:10px;font-weight:800;">적용하기</button>
+      </div>
     </div>
   </div>
 
@@ -2706,6 +2782,16 @@
     if (profile.role === 'teacher') return !node.locked;
     if (isReadOnly() || node.locked) return false;
     if (board.permissions.ownNotesOnly && node.authorId && node.authorId !== profile.id) return false;
+    return true;
+  }
+  function canToggleLock(node) {
+    if (!node || node._isCurationShelf) return false;
+    if (profile.role === 'teacher') return true;
+    if (isReadOnly()) return false;
+    if (node.locked && node.lockedByRole === 'teacher') return false;
+    if (board.permissions.ownNotesOnly && node.authorId && node.authorId !== profile.id) return false;
+    if (node.locked && node.lockedBy && node.lockedBy !== profile.id) return false;
+    if (node.locked && !node.lockedBy) return false;
     return true;
   }
 
@@ -4111,6 +4197,7 @@
     show('menu-permissions-m', isTeacher);
     show('menu-timer-m', isTeacher);
     show('menu-voting-m', isTeacher);
+    show('menu-ai-json-merge', isTeacher);
     show('menu-import-json', isTeacher);
     updateCurationUI();
     show('menu-reset', isTeacher);
@@ -4130,6 +4217,7 @@
       document.getElementById('modal-permissions')?.classList.remove('open');
       document.getElementById('modal-templates')?.classList.remove('open');
       document.getElementById('modal-template-confirm')?.classList.remove('open');
+      document.getElementById('modal-json-merge')?.classList.remove('open');
       document.getElementById('modal-reset')?.classList.remove('open');
     }
 
@@ -4845,7 +4933,7 @@
         html += `<div class="divider-v"></div><button class="prop-btn" data-prop="rot-left" title="왼쪽으로 90° 회전">↺</button><button class="prop-btn" data-prop="rot-right" title="오른쪽으로 90° 회전">↻</button><button class="prop-btn" data-prop="rot-reset" title="회전 0°로 초기화" style="font-size:11px;min-width:38px;">${curRot}°</button>`;
       }
       html += `<div class="divider-v"></div><button class="prop-btn${n.link ? ' active' : ''}" data-prop="edit-link" title="내부/외부 링크 연결">🔗${n.link ? '링크됨' : '링크'}</button>${profile.role === 'teacher' ? '<button class="prop-btn" data-prop="add-slide" title="슬라이드쇼에 추가">＋슬라이드</button>' : ''}<button class="prop-btn" data-prop="forward">앞</button><button class="prop-btn" data-prop="back">뒤</button><button class="prop-btn" data-prop="dup">복제</button>`;
-      if (profile.role === 'teacher') html += `<button class="prop-btn${n.locked ? ' active' : ''}" data-prop="lock">${n.locked ? '해제' : '잠금'}</button>`;
+      if (canToggleLock(n)) html += `<button class="prop-btn${n.locked ? ' active' : ''}" data-prop="lock" title="${n.locked ? '잠금 해제' : '개체 잠금'}">${n.locked ? '🔓 해제' : '🔒 잠금'}</button>`;
       html += `<button class="prop-btn danger" data-prop="delete">삭제</button>`;
     } else {
       html += `<span style="font-size:12px;font-weight:700;padding:0 4px;">${selNodes.length}개 선택됨</span><div class="divider-v"></div>${profile.role === 'teacher' ? '<button class="prop-btn" data-prop="add-slide" title="선택 영역을 슬라이드쇼에 추가">＋슬라이드</button>' : ''}<button class="prop-btn" data-prop="dup">복제</button><button class="prop-btn danger" data-prop="delete">삭제</button>`;
@@ -4898,6 +4986,20 @@
       renderAll(); commitChange(); return;
     }
     const targets = board.nodes.filter(n => selectedIds.has(n.id));
+    if (prop === 'lock') {
+      if (!targets.length || !targets.every(canToggleLock)) return showToast('권한이 없어 잠금을 변경할 수 없습니다.', 'error');
+      pushHistory();
+      const willLock = targets.some(n => !n.locked);
+      targets.forEach(n => {
+        n.locked = willLock;
+        if (willLock) { n.lockedBy = profile.id; n.lockedByRole = profile.role; }
+        else { delete n.lockedBy; delete n.lockedByRole; }
+      });
+      logActivity(`${targets.length}개 개체 ${willLock ? '잠금' : '잠금 해제'}`);
+      renderAll(); commitChange();
+      showToast(willLock ? '개체가 잠겼습니다.' : '개체 잠금이 해제되었습니다.', 'success');
+      return;
+    }
     if (!targets.length || !targets.every(canEditNode)) return showToast('권한이 없어 편집할 수 없습니다.', 'error');
     if (prop === 'delete') { deleteSelected(); return; }
     if (prop === 'dup') { duplicateSelected(); return; }
@@ -4907,7 +5009,6 @@
     else if (prop === 'rot-reset') { targets.forEach(n => { if (n.type !== 'section') n.rotation = 0; }); }
     else if (prop === 'forward') { const maxZ = Math.max(0, ...board.nodes.map(n => n.z || 0)); targets.forEach(n => { n.z = maxZ + 1; }); }
     else if (prop === 'back') { const minZ = Math.min(1, ...board.nodes.map(n => n.z || 1)); targets.forEach(n => { n.z = Math.max(0, minZ - 1); }); }
-    else if (prop === 'lock') targets.forEach(n => { n.locked = !n.locked; });
     else targets.forEach(n => {
       if (prop === 'color') n.color = val;
       if (prop === 'fill') n.fill = val;
@@ -5607,6 +5708,222 @@
     else if (Math.abs(e.deltaX) > 0 && Math.abs(e.deltaY) < 40) { view.panX -= e.deltaX; view.panY -= e.deltaY; applyTransform(); }
     else zoomAt(e.clientX, e.clientY, view.zoom * (e.deltaY > 0 ? 0.92 : 1.08));
   }, { passive: false });
+
+  /* =========================================================
+     AI TEMPLATE PROMPT COPY & JSON PASTE MERGE
+  ========================================================= */
+  function buildAiTemplatePrompt(topicRaw) {
+    const topic = (topicRaw || '').trim();
+    const topicLine = topic
+      ? `수업/활동 주제: "${topic}"`
+      : '수업/활동 주제: 협력 수업 및 아이디어 토론 (교사용 범용 템플릿)';
+    return [
+      '당신은 CollaBoard(실시간 협력수업 화이트보드) 템플릿 설계 전문가입니다.',
+      topicLine,
+      '',
+      '아래 스키마를 정확히 따르는 **순수 JSON만** 출력해 주세요 (설명 문장이나 주석 없이 JSON 객체 하나만 출력).',
+      '',
+      '규칙:',
+      '1. 최상위 객체: { "title": "템플릿 제목", "nodes": [...], "connectors": [...] }',
+      '2. nodes 각 요소 타입별 필수 필드:',
+      '   - section: { "id": "sec1", "type": "section", "title": "섹션 제목", "x": 80, "y": 100, "w": 360, "h": 340, "color": "#4F46E5" }',
+      '   - sticky:  { "id": "n1", "type": "sticky", "text": "메모 내용", "x": 110, "y": 140, "w": 200, "h": 140, "color": "#FEF08A" }',
+      '   - shape:   { "id": "sh1", "type": "shape", "shape": "rect"|"ellipse"|"pill", "text": "도형 텍스트", "x": 460, "y": 140, "w": 180, "h": 80, "fill": "#FFFFFF", "stroke": "#334155", "strokeWidth": 2 }',
+      '   - text:    { "id": "t1", "type": "text", "text": "헤더 제목", "x": 80, "y": 30, "w": 420, "h": 44, "fontSize": 26, "bold": true, "color": "#0F172A" }',
+      '3. connectors 각 요소:',
+      '   - { "id": "c1", "fromId": "n1", "toId": "n2", "style": "straight"|"curved"|"elbow", "label": "관계 설명", "startCap": "none"|"circle"|"arrow", "endCap": "arrow"|"circle"|"none", "color": "#475569", "width": 2.5 }',
+      '4. 좌표가 서로 겹치지 않게 넉넉한 여백으로 배치하고, sticky 메모는 해당 section 영역 안에 배치하세요.',
+      '5. 색상 팔레트:',
+      '   - section: #4F46E5, #0EA5E9, #10B981, #F59E0B, #EC4899, #8B5CF6',
+      '   - sticky:  #FEF08A, #BBF7D0, #BAE6FD, #FBCFE8, #FED7AA, #DDD6FE',
+      '6. 한국어로 자연스럽고 바로 수업에 쓸 수 있는 활동 안내 문구와 예시를 포함하세요.'
+    ].join('\n');
+  }
+
+  function copyAiTemplatePrompt(topicInputId) {
+    if (profile.role !== 'teacher') return showToast('교사만 사용할 수 있는 기능입니다.', 'error');
+    const val = document.getElementById(topicInputId)?.value || '';
+    const promptText = buildAiTemplatePrompt(val);
+    copyText(promptText, 'AI 템플릿 프롬프트가 복사되었습니다');
+  }
+
+  function openJsonMergeModal() {
+    if (profile.role !== 'teacher') return showToast('교사만 사용할 수 있는 기능입니다.', 'error');
+    document.getElementById('modal-templates')?.classList.remove('open');
+    const tTopic = document.getElementById('ai-tpl-topic')?.value || '';
+    const jmTopic = document.getElementById('jm-topic-input');
+    if (jmTopic && !jmTopic.value && tTopic) jmTopic.value = tTopic;
+    const errEl = document.getElementById('json-merge-error');
+    if (errEl) { errEl.textContent = ''; errEl.classList.remove('show'); }
+    document.getElementById('modal-json-merge')?.classList.add('open');
+    setTimeout(() => document.getElementById('json-merge-input')?.focus(), 40);
+  }
+
+  function parseAiTemplateJson(rawText) {
+    let cleaned = String(rawText || '').trim();
+    if (!cleaned) throw new Error('JSON 내용을 붙여넣어 주세요.');
+    // Strip markdown code fences (```json ... ``` or ``` ... ```)
+    const fenceMatch = cleaned.match(/```(?:json)?\s*([\s\S]*?)```/i);
+    if (fenceMatch) cleaned = fenceMatch[1].trim();
+    else {
+      const firstBrace = cleaned.indexOf('{');
+      const lastBrace = cleaned.lastIndexOf('}');
+      if (firstBrace !== -1 && lastBrace > firstBrace) {
+        cleaned = cleaned.slice(firstBrace, lastBrace + 1);
+      }
+    }
+    let parsed;
+    try {
+      parsed = JSON.parse(cleaned);
+    } catch (err) {
+      throw new Error('JSON 형식이 올바르지 않습니다. 쉼표·따옴표·괄호를 확인해 주세요. (' + err.message + ')');
+    }
+    if (!parsed || typeof parsed !== 'object' || !Array.isArray(parsed.nodes)) {
+      throw new Error('JSON 안에 "nodes" 배열이 필요합니다.');
+    }
+    return parsed;
+  }
+
+  function importTemplateJsonData(rawText, mode = 'merge') {
+    if (profile.role !== 'teacher') return { ok: false, error: '교사만 사용할 수 있는 기능입니다.' };
+    const parsed = parseAiTemplateJson(rawText);
+    const inNodes = parsed.nodes.filter(n => n && typeof n === 'object' && n.type);
+    if (!inNodes.length) throw new Error('가져올 수 있는 유효한 개체(nodes)가 없습니다.');
+    const inConns = Array.isArray(parsed.connectors) ? parsed.connectors.filter(c => c && typeof c === 'object') : [];
+
+    // Compute bounding box of imported nodes
+    let imMinX = Infinity, imMinY = Infinity, imMaxX = -Infinity, imMaxY = -Infinity;
+    inNodes.forEach(n => {
+      const nx = Number(n.x) || 0, ny = Number(n.y) || 0;
+      const nw = Number(n.w) || 180, nh = Number(n.h) || 120;
+      imMinX = Math.min(imMinX, nx); imMinY = Math.min(imMinY, ny);
+      imMaxX = Math.max(imMaxX, nx + nw); imMaxY = Math.max(imMaxY, ny + nh);
+    });
+    if (!isFinite(imMinX)) { imMinX = 80; imMinY = 80; }
+
+    let offX = 0, offY = 0;
+    if (mode === 'merge' && (board.nodes || []).length > 0) {
+      let exMaxX = -Infinity, exMinY = Infinity;
+      board.nodes.forEach(n => {
+        const nx = Number(n.x) || 0, ny = Number(n.y) || 0;
+        const nw = Number(n.w) || 180;
+        exMaxX = Math.max(exMaxX, nx + nw);
+        exMinY = Math.min(exMinY, ny);
+      });
+      if (isFinite(exMaxX)) {
+        offX = Math.round(exMaxX + 96 - imMinX);
+        offY = Math.round(exMinY - imMinY);
+      }
+    }
+
+    pushHistory();
+    const maxZ = mode === 'replace' ? 0 : Math.max(0, ...(board.nodes || []).map(n => n.z || 0));
+    const idMap = new Map();
+    const newNodes = inNodes.map((src, idx) => {
+      const oldId = src.id || `imp_${idx}`;
+      const newId = uid(String(src.type).slice(0, 2) || 'n');
+      idMap.set(oldId, newId);
+      const clone = deepClone(src);
+      clone.id = newId;
+      clone.x = (Number(src.x) || 0) + offX;
+      clone.y = (Number(src.y) || 0) + offY;
+      clone.w = Number(src.w) || (src.type === 'section' ? 360 : src.type === 'text' ? 280 : 200);
+      clone.h = Number(src.h) || (src.type === 'section' ? 280 : src.type === 'text' ? 44 : 140);
+      clone.z = src.type === 'section' ? (maxZ > 0 ? 1 : 0) : maxZ + idx + 1;
+      clone.author = clone.author || profile.name;
+      clone.authorId = clone.authorId || profile.id;
+      clone.createdAt = clone.createdAt || (Date.now() + idx);
+      return clone;
+    });
+
+    const newConns = [];
+    inConns.forEach(src => {
+      const rawFrom = src.fromId || src.from;
+      const rawTo = src.toId || src.to;
+      const mappedFrom = idMap.get(rawFrom);
+      const mappedTo = idMap.get(rawTo);
+      if (!mappedFrom || !mappedTo) return;
+      const sCap = src.startCap ?? (src.startArrow ? 'arrow' : 'none');
+      const eCap = src.endCap ?? (src.endArrow === false ? 'none' : 'arrow');
+      newConns.push({
+        id: uid('c'),
+        fromId: mappedFrom,
+        fromPort: src.fromPort || 'right',
+        toId: mappedTo,
+        toPort: src.toPort || 'left',
+        style: ['straight', 'curved', 'elbow'].includes(src.style) ? src.style : 'curved',
+        color: src.color || '#475569',
+        width: Number(src.width) || 2.5,
+        startCap: sCap,
+        endCap: eCap,
+        startArrow: sCap === 'arrow',
+        endArrow: eCap === 'arrow',
+        label: src.label ? String(src.label).trim() : ''
+      });
+    });
+
+    if (mode === 'replace') {
+      board.nodes = newNodes;
+      board.connectors = newConns;
+      board.drawings = Array.isArray(parsed.drawings) ? parsed.drawings : [];
+      if (parsed.title && typeof parsed.title === 'string') {
+        board.title = parsed.title.trim();
+        const ti = document.getElementById('board-title');
+        if (ti) ti.value = board.title;
+      }
+      board._isStarter = false;
+    } else {
+      board.nodes.push(...newNodes);
+      board.connectors.push(...newConns);
+      board._isStarter = false;
+    }
+
+    selectedIds = new Set(newNodes.map(n => n.id));
+    selectedConnectorId = null;
+    logActivity(`AI/JSON 템플릿 ${mode === 'replace' ? '적용' : '병합'} (${newNodes.length}개 개체, 연결선 ${newConns.length}개)`);
+    renderAll();
+    commitChange();
+
+    // Smoothly fit camera to the newly added items
+    if (newNodes.length) {
+      let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
+      newNodes.forEach(n => {
+        minX = Math.min(minX, n.x); minY = Math.min(minY, n.y);
+        maxX = Math.max(maxX, n.x + n.w); maxY = Math.max(maxY, n.y + n.h);
+      });
+      const rect = viewport.getBoundingClientRect();
+      const pad = 70;
+      const z = Math.min(1.15, Math.max(0.25, Math.min((rect.width - pad * 2) / Math.max(100, maxX - minX), (rect.height - pad * 2) / Math.max(100, maxY - minY))));
+      view.zoom = z;
+      view.panX = rect.width / 2 - ((minX + maxX) / 2) * z;
+      view.panY = rect.height / 2 - ((minY + maxY) / 2) * z;
+      applyTransform();
+    }
+    return { ok: true, nodeCount: newNodes.length, connCount: newConns.length };
+  }
+
+  document.getElementById('btn-copy-ai-prompt')?.addEventListener('click', () => copyAiTemplatePrompt('ai-tpl-topic'));
+  document.getElementById('btn-jm-copy-prompt')?.addEventListener('click', () => copyAiTemplatePrompt('jm-topic-input'));
+  document.getElementById('btn-open-json-merge')?.addEventListener('click', openJsonMergeModal);
+  document.getElementById('menu-ai-json-merge')?.addEventListener('click', () => {
+    document.getElementById('more-menu')?.classList.remove('open');
+    openJsonMergeModal();
+  });
+  document.getElementById('btn-json-merge-apply')?.addEventListener('click', () => {
+    const errEl = document.getElementById('json-merge-error');
+    if (errEl) { errEl.textContent = ''; errEl.classList.remove('show'); }
+    const raw = document.getElementById('json-merge-input')?.value || '';
+    const mode = document.querySelector('input[name="jm-mode"]:checked')?.value || 'merge';
+    try {
+      const res = importTemplateJsonData(raw, mode);
+      if (!res.ok) throw new Error(res.error || '가져오기에 실패했습니다.');
+      document.getElementById('modal-json-merge')?.classList.remove('open');
+      document.getElementById('json-merge-input').value = '';
+      showToast(`템플릿이 ${mode === 'replace' ? '적용' : '병합'}되었습니다 (${res.nodeCount}개 개체, 연결선 ${res.connCount}개)!`, 'success');
+    } catch (err) {
+      if (errEl) { errEl.textContent = err.message || 'JSON 형식을 확인해 주세요.'; errEl.classList.add('show'); }
+    }
+  });
 
   /* =========================================================
      KEYBOARD SHORTCUTS
